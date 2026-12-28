@@ -479,6 +479,11 @@
       { id: 'recentTx', label: 'Recent Transactions' }
     ];
 
+    const DEFAULT_SUBTYPES = {
+      asset: ['Cash', 'Bank', 'E-Wallet', 'Savings', 'Investment', 'Other Asset'],
+      liability: ['Credit Card', 'Personal Loan', 'Car Loan', 'Home Loan', 'Other Liability']
+    };
+
     function uid(prefix='id') {
       return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
     }
@@ -496,7 +501,11 @@
           budgetVsActual: true,
           recentTx: true
         },
-        dashboardOrder: DEFAULT_WIDGETS.map(w => w.id)
+        dashboardOrder: DEFAULT_WIDGETS.map(w => w.id),
+        accountSubtypes: {
+          asset: [...DEFAULT_SUBTYPES.asset],
+          liability: [...DEFAULT_SUBTYPES.liability]
+        }
       };
     }
 
@@ -593,7 +602,15 @@
           showWidgets: { ...def.showWidgets, ...((parsed.settings && parsed.settings.showWidgets) || {}) },
           dashboardOrder: Array.isArray(parsed.settings?.dashboardOrder)
             ? parsed.settings.dashboardOrder.filter(id => DEFAULT_WIDGETS.some(w => w.id === id))
-            : def.dashboardOrder
+            : def.dashboardOrder,
+          accountSubtypes: {
+            asset: Array.isArray(parsed.settings?.accountSubtypes?.asset) && parsed.settings.accountSubtypes.asset.length
+              ? parsed.settings.accountSubtypes.asset
+              : [...DEFAULT_SUBTYPES.asset],
+            liability: Array.isArray(parsed.settings?.accountSubtypes?.liability) && parsed.settings.accountSubtypes.liability.length
+              ? parsed.settings.accountSubtypes.liability
+              : [...DEFAULT_SUBTYPES.liability]
+          }
         };
         DEFAULT_WIDGETS.forEach(w => {
           if (!parsed.settings.dashboardOrder.includes(w.id)) parsed.settings.dashboardOrder.push(w.id);
@@ -1641,14 +1658,14 @@
               </div>
               <div class="field">
                 <label>Payee / Description</label>
-                <input class="input" id="txPayee" autocomplete="off" placeholder="e.g. Jollibee, Salary..." value="${existing?.payee || ''}" />
+                <input class="input" id="txPayee" autocomplete="off" value="${existing?.payee || ''}" />
                 <div id="payeeSuggest"></div>
               </div>
               <div class="field-row">
                 <div class="field">
                   <label>Amount (${state.settings.currency})</label>
                   <div class="input-with-btn">
-                    <input class="input" type="number" step="0.01" id="txAmount" placeholder="0.00" value="${existing ? existing.amount : ''}" />
+                    <input class="input" type="number" step="0.01" id="txAmount" value="${existing ? existing.amount : ''}" />
                     <button type="button" class="inline-ico-btn" id="openCalcBtn" title="Calculator">🧮</button>
                   </div>
                 </div>
@@ -1690,11 +1707,11 @@
               <div class="field-row">
                 <div class="field">
                   <label>Label (optional)</label>
-                  <input class="input" id="txLabel" placeholder="e.g. Work, Personal" value="${existing?.label || ''}" />
+                  <input class="input" id="txLabel" value="${existing?.label || ''}" />
                 </div>
                 <div class="field">
                   <label>Notes (optional)</label>
-                  <input class="input" id="txNotes" placeholder="Notes..." value="${existing?.notes || ''}" />
+                  <input class="input" id="txNotes" value="${existing?.notes || ''}" />
                 </div>
               </div>
               <div style="display:flex;gap:8px;margin-top:12px;">
@@ -1881,20 +1898,21 @@
 
     function openAccountModal(editId = null) {
       const acc = editId ? getAccount(editId) : null;
-      const subtypes = {
-        asset: ['Cash', 'Bank', 'E-Wallet', 'Savings', 'Investment', 'Other Asset'],
-        liability: ['Credit Card', 'Personal Loan', 'Car Loan', 'Home Loan', 'Other Liability']
-      };
+      const subtypes = state.settings.accountSubtypes || DEFAULT_SUBTYPES;
       const curType = acc?.type === 'liability' ? 'liability' : 'asset';
-      const curSub = acc?.subtype || (curType === 'liability' ? 'Credit Card' : 'Cash');
-      const renderSubOpts = (type, selected) =>
-        (subtypes[type] || subtypes.asset).map(s => `<option value="${s}" ${s === selected ? 'selected' : ''}>${s}</option>`).join('');
+      const curList = subtypes[curType] || DEFAULT_SUBTYPES[curType];
+      const curSub = acc?.subtype || curList[0];
+      const renderSubOpts = (type, selected) => {
+        const list = [...(subtypes[type] || DEFAULT_SUBTYPES[type])];
+        if (selected && !list.includes(selected)) list.unshift(selected);
+        return list.map(s => `<option value="${s}" ${s === selected ? 'selected' : ''}>${s}</option>`).join('');
+      };
 
       document.getElementById('modalRoot').innerHTML = `
         <div class="overlay center" id="accOverlay">
           <div class="modal">
             <div class="modal-head"><div class="modal-title">${acc ? 'Edit' : 'New'} Account</div><button class="icon-btn" id="closeAcc">✕</button></div>
-            <div class="field"><label>Name</label><input class="input" id="accName" value="${acc?.name || ''}" placeholder="e.g. BPI Savings, Car Loan" /></div>
+            <div class="field"><label>Name</label><input class="input" id="accName" value="${acc?.name || ''}" /></div>
             <div class="field"><label>Category</label>
               <select class="select" id="accType">
                 <option value="asset" ${curType !== 'liability' ? 'selected' : ''}>Asset</option>
@@ -1940,7 +1958,7 @@
         <div class="overlay" id="remOverlay">
           <div class="modal">
             <div class="modal-head"><div class="modal-title">${r ? 'Edit' : 'New'} Reminder</div><button class="icon-btn" id="closeRem">✕</button></div>
-            <div class="field"><label>Title</label><input class="input" id="remTitle" value="${r?.title || ''}" placeholder="e.g. Internet Bill" /></div>
+            <div class="field"><label>Title</label><input class="input" id="remTitle" value="${r?.title || ''}" /></div>
             <div class="field"><label>Amount (${state.settings.currency})</label><input class="input" type="number" step="0.01" id="remAmt" value="${r ? r.amount : ''}" /></div>
             <div class="field"><label>Due Date</label><button type="button" class="date-btn" id="remDateBtn"><span id="remDateTxt">${formatDisplayDate(due)}</span><span>📅</span></button></div>
             <div class="field"><label>Category</label><select class="select" id="remCat">${state.categories.filter(c=>c.type==='expense').map(c=>`<option value="${c.id}" ${r?.categoryId===c.id?'selected':''}>${c.icon} ${c.name}</option>`).join('')}</select></div>
@@ -2002,7 +2020,7 @@
         <div class="overlay center" id="catOverlay">
           <div class="modal" style="max-width:340px;">
             <div class="modal-head"><div class="modal-title">New Category</div><button class="icon-btn" id="closeCat">✕</button></div>
-            <div class="field"><label>Name</label><input class="input" id="catName" placeholder="e.g. Pets" /></div>
+            <div class="field"><label>Name</label><input class="input" id="catName" /></div>
             <div class="field"><label>Icon (emoji)</label><input class="input" id="catIcon" value="🏷️" /></div>
             <div class="field"><label>Type</label><select class="select" id="catType"><option value="expense">Expense</option><option value="income">Income</option></select></div>
             <button class="btn btn-primary btn-block" id="saveCatBtn">Add Category</button>
@@ -2051,6 +2069,33 @@
                   }).join('')}
                 </div>
               </div>
+              <div class="card" style="margin-bottom:14px;">
+                <div class="card-title" style="margin-bottom:10px;">Account Types</div>
+                <div style="font-size:12px;color:var(--green);font-weight:700;margin-bottom:6px;">Assets</div>
+                <div class="pill-row" style="margin-bottom:10px;">
+                  ${(state.settings.accountSubtypes?.asset || DEFAULT_SUBTYPES.asset).map((s, idx) => `
+                    <span class="badge" style="gap:6px;">
+                      <span>${s}</span>
+                      <button type="button" data-del-sub="asset" data-sub-idx="${idx}" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:11px;line-height:1;">✕</button>
+                    </span>`).join('')}
+                </div>
+                <div style="font-size:12px;color:var(--red);font-weight:700;margin-bottom:6px;">Liabilities</div>
+                <div class="pill-row" style="margin-bottom:12px;">
+                  ${(state.settings.accountSubtypes?.liability || DEFAULT_SUBTYPES.liability).map((s, idx) => `
+                    <span class="badge" style="gap:6px;">
+                      <span>${s}</span>
+                      <button type="button" data-del-sub="liability" data-sub-idx="${idx}" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:11px;line-height:1;">✕</button>
+                    </span>`).join('')}
+                </div>
+                <div class="field-row" style="margin-bottom:8px;">
+                  <select class="select" id="newSubType">
+                    <option value="asset">Asset</option>
+                    <option value="liability">Liability</option>
+                  </select>
+                  <input class="input" id="newSubName" placeholder="Type name" />
+                </div>
+                <button class="btn btn-sm btn-block" id="addSubBtn">+ Add Account Type</button>
+              </div>
               <div class="card">
                 <div class="card-title" style="margin-bottom:10px;">Currency & Backup</div>
                 <div class="field"><label>Currency Symbol</label><input class="input" id="setCur" value="${state.settings.currency}" /></div>
@@ -2065,8 +2110,10 @@
 
         document.getElementById('closeSet').onclick = closeModal;
         document.getElementById('setOverlay').onclick = e => { if (e.target.id === 'setOverlay') closeModal(); };
-        document.getElementById('togNW').onchange = e => { state.settings.showNetWorth = e.target.checked; saveState(); render(); };
-        document.getElementById('togStats').onchange = e => { state.settings.showStats = e.target.checked; saveState(); render(); };
+        const togNW = document.getElementById('togNW');
+        if (togNW) togNW.onchange = e => { state.settings.showNetWorth = e.target.checked; saveState(); render(); };
+        const togStats = document.getElementById('togStats');
+        if (togStats) togStats.onchange = e => { state.settings.showStats = e.target.checked; saveState(); render(); };
         document.querySelectorAll('[data-tog-widget]').forEach(cb => cb.onchange = () => {
           state.settings.showWidgets[cb.dataset.togWidget] = cb.checked;
           saveState(); render();
@@ -2075,6 +2122,30 @@
         document.getElementById('setExport').onclick = exportJSON;
         document.getElementById('setImport').onclick = importJSON;
         document.getElementById('setClearDemo').onclick = () => { closeModal(); confirmClearDemo(); };
+
+        document.getElementById('addSubBtn').onclick = () => {
+          const type = document.getElementById('newSubType').value;
+          const name = document.getElementById('newSubName').value.trim();
+          if (!name) return;
+          const list = state.settings.accountSubtypes[type];
+          if (!list.some(x => x.toLowerCase() === name.toLowerCase())) {
+            list.push(name);
+            saveState();
+          }
+          renderDrawer();
+        };
+
+        document.querySelectorAll('[data-del-sub]').forEach(btn => {
+          btn.onclick = () => {
+            const type = btn.dataset.delSub;
+            const idx = Number(btn.dataset.subIdx);
+            const list = state.settings.accountSubtypes[type];
+            if (list.length <= 1) return;
+            list.splice(idx, 1);
+            saveState();
+            renderDrawer();
+          };
+        });
 
         attachPointerSort(document.getElementById('setWidgetList'), '[data-set-widget-id]', order => {
           state.settings.dashboardOrder = order;
