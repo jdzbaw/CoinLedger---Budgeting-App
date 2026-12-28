@@ -439,6 +439,9 @@
     }
     .tx-row, [data-edit-budget] {
       transition: transform 0.18s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
     .holding {
       transform: scale(0.97);
@@ -2233,6 +2236,7 @@
           held = true;
           timer = null;
           el.classList.remove('holding');
+          if (window.getSelection) window.getSelection().removeAllRanges();
           if (navigator.vibrate) navigator.vibrate(25);
           onHold();
         }, 550);
