@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CoinLedger" />
   <link rel="manifest" href="manifest.json" />
   <title>CoinLedger — Personal Finance</title>
   <style>
@@ -65,7 +68,7 @@
     }
     .month-btn:hover { color: var(--text); }
 
-    /* Main */
+    /* Main Content */
     .main { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
     .card {
       background: var(--surface);
@@ -201,19 +204,28 @@
     .bottom-nav {
       position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
       width: 100%; max-width: 560px; z-index: 40;
-      display: grid; grid-template-columns: repeat(5, 1fr);
-      background: rgba(14, 14, 18, 0.96);
-      backdrop-filter: blur(14px);
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+      background: #121316;
       border-top: 1px solid var(--border);
-      padding: 8px 4px calc(10px + env(safe-area-inset-bottom));
+      padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
     }
     .nav-btn {
-      background: none; border: none; color: var(--muted);
-      display: flex; flex-direction: column; align-items: center; gap: 3px;
-      font-size: 10px; font-weight: 600; cursor: pointer; padding: 4px;
+      background: transparent; border: 1px solid transparent; border-radius: 14px;
+      color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      font-size: 11px; font-weight: 600; cursor: pointer; padding: 8px 4px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
-    .nav-btn span.ico { font-size: 18px; }
-    .nav-btn.active { color: var(--green); }
+    .nav-btn svg {
+      width: 20px; height: 20px;
+      stroke: currentColor; fill: none; stroke-width: 1.8;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .nav-btn.active {
+      color: var(--green);
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.22);
+    }
     .fab {
       position: fixed; bottom: 76px; right: max(18px, calc(50% - 262px));
       z-index: 45; width: 54px; height: 54px; border-radius: 50%;
@@ -335,6 +347,61 @@
     .text-blue { color: var(--blue); }
     .text-muted { color: var(--muted); }
     .empty { text-align: center; padding: 26px 12px; color: var(--muted); font-size: 13px; }
+
+    /* Net Earnings Full-Screen Detail View */
+    .ne-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    .ne-table th { text-align: right; color: var(--muted); font-weight: 600; padding-bottom: 6px; font-size: 12px; }
+    .ne-table th:first-child, .ne-table td:first-child { text-align: left; }
+    .ne-table td { text-align: right; padding: 5px 0; font-weight: 600; }
+    .ne-overlay {
+      position: fixed; inset: 0; z-index: 110;
+      background: var(--bg); display: flex; flex-direction: column;
+      max-width: 560px; margin: 0 auto;
+    }
+    .ne-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      background: rgba(9, 9, 11, 0.94); backdrop-filter: blur(12px);
+    }
+    .ne-topbar-left { display: flex; align-items: center; gap: 12px; }
+    .ne-body { flex: 1; overflow-y: auto; padding: 14px 16px 88px; }
+    .ne-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 14px; flex-wrap: wrap; }
+    .ne-chart-toggle { display: flex; align-items: center; gap: 8px; }
+    .ne-toggle-btn {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .ne-toggle-btn.active { background: rgba(251, 113, 133, 0.2); border-color: rgba(251, 113, 133, 0.45); color: var(--red); }
+    .ne-switch-wrap { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .ne-switch {
+      position: relative; width: 42px; height: 24px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); transition: background 0.2s;
+    }
+    .ne-switch::after {
+      content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+      border-radius: 50%; background: var(--muted); transition: transform 0.2s, background 0.2s;
+    }
+    .ne-switch.on { background: rgba(16, 185, 129, 0.22); border-color: var(--green); }
+    .ne-switch.on::after { transform: translateX(18px); background: var(--green); }
+    .ne-bottom-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+      background: #121316; border-top: 1px solid var(--border);
+    }
+    .ne-tab-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      padding: 8px; border-radius: 14px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .ne-tab-btn.active { background: rgba(251, 113, 133, 0.16); border-color: rgba(251, 113, 133, 0.35); color: #fecdd3; }
+    .ne-legend { display: flex; justify-content: flex-end; gap: 14px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .ne-list-row {
+      display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 6px;
+      padding: 12px 4px; border-bottom: 1px solid var(--border); align-items: center; font-size: 13px;
+    }
+    .ne-list-head { font-size: 12px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .ne-list-val { text-align: right; font-weight: 600; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -375,11 +442,26 @@
   <button class="fab" id="fabAddBtn" title="Add Transaction">+</button>
 
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-tab="dashboard"><span class="ico">📊</span><span>Dashboard</span></button>
-    <button class="nav-btn" data-tab="transactions"><span class="ico">🧾</span><span>Transactions</span></button>
-    <button class="nav-btn" data-tab="budgets"><span class="ico">🎯</span><span>Budgets</span></button>
-    <button class="nav-btn" data-tab="reminders"><span class="ico">🔔</span><span>Reminders</span></button>
-    <button class="nav-btn" data-tab="accounts"><span class="ico">🏦</span><span>Accounts</span></button>
+    <button class="nav-btn active" data-tab="dashboard">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Dashboard</span>
+    </button>
+    <button class="nav-btn" data-tab="transactions">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="7" r="1" fill="currentColor" stroke="none"/><line x1="9" y1="7" x2="20" y2="7"/><circle cx="5" cy="12" r="1" fill="currentColor" stroke="none"/><line x1="9" y1="12" x2="20" y2="12"/><circle cx="5" cy="17" r="1" fill="currentColor" stroke="none"/><line x1="9" y1="17" x2="20" y2="17"/></svg>
+      <span>Transactions</span>
+    </button>
+    <button class="nav-btn" data-tab="budgets">
+      <svg viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v2h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z"/><path d="M16 12.5h4.5"/></svg>
+      <span>Budgets</span>
+    </button>
+    <button class="nav-btn" data-tab="reminders">
+      <svg viewBox="0 0 24 24"><path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16l-2-2z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+      <span>Reminders</span>
+    </button>
+    <button class="nav-btn" data-tab="accounts">
+      <svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10v8"/><path d="M9.5 10v8"/><path d="M14.5 10v8"/><path d="M19 10v8"/><path d="M3 20h18"/></svg>
+      <span>Accounts</span>
+    </button>
   </nav>
 
   <div id="modalRoot"></div>
@@ -392,6 +474,7 @@
     const CURRENT_YM = TODAY_ISO.slice(0, 7);
 
     const DEFAULT_WIDGETS = [
+      { id: 'netEarnings', label: 'Net Earnings' },
       { id: 'netWorthChart', label: 'Net Worth Line Graph' },
       { id: 'budgetPie', label: 'Budget Summary Pie Chart' },
       { id: 'dailyBar', label: 'Daily Summary Bar Chart' },
@@ -409,6 +492,7 @@
         showNetWorth: true,
         showStats: true,
         showWidgets: {
+          netEarnings: true,
           netWorthChart: true,
           budgetPie: true,
           dailyBar: true,
@@ -427,11 +511,11 @@
         txSearch: '',
         settings: buildDefaultSettings(),
         accounts: [
-          { id: 'acc_cash', name: 'Cash Wallet', type: 'asset', initialBalance: 8500, closed: false },
-          { id: 'acc_bank', name: 'BPI Savings', type: 'asset', initialBalance: 120000, closed: false },
-          { id: 'acc_gcash', name: 'GCash', type: 'asset', initialBalance: 12500, closed: false },
-          { id: 'acc_cc', name: 'BDO Credit Card', type: 'liability', initialBalance: 14500, closed: false },
-          { id: 'acc_loan', name: 'Personal Loan', type: 'liability', initialBalance: 35000, closed: false }
+          { id: 'acc_cash', name: 'Cash Wallet', type: 'asset', subtype: 'Cash', initialBalance: 8500, closed: false },
+          { id: 'acc_bank', name: 'BPI Savings', type: 'asset', subtype: 'Savings', initialBalance: 120000, closed: false },
+          { id: 'acc_gcash', name: 'GCash', type: 'asset', subtype: 'E-Wallet', initialBalance: 12500, closed: false },
+          { id: 'acc_cc', name: 'BDO Credit Card', type: 'liability', subtype: 'Credit Card', initialBalance: 14500, closed: false },
+          { id: 'acc_loan', name: 'Personal Loan', type: 'liability', subtype: 'Personal Loan', initialBalance: 35000, closed: false }
         ],
         categories: [
           { id: 'cat_food', name: 'Food & Dining', icon: '🍜', color: '#fb7185', type: 'expense' },
@@ -450,9 +534,46 @@
           cat_shop: 4000
         },
         transactions: [
-          { id: 't1', type: 'income', date: `${CURRENT_YM}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: '', notes: '' },
+          // 5 months ago
+          { id: 't_m5_1', type: 'income', date: `${shiftYM(CURRENT_YM, -5)}-01`, amount: 42000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
+          { id: 't_m5_2', type: 'expense', date: `${shiftYM(CURRENT_YM, -5)}-06`, amount: 3150, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
+          { id: 't_m5_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -5)}-12`, amount: 4800, payee: 'SM Supermarket', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Monthly groceries' },
+          { id: 't_m5_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -5)}-18`, amount: 1850, payee: 'Shell Gas', categoryId: 'cat_trans', accountId: 'acc_cash', toAccountId: '', label: '', notes: 'Full tank' },
+          { id: 't_m5_5', type: 'expense', date: `${shiftYM(CURRENT_YM, -5)}-22`, amount: 1200, payee: 'Samgyupsalamat', categoryId: 'cat_food', accountId: 'acc_cc', toAccountId: '', label: 'Dinner', notes: '' },
+          // 4 months ago
+          { id: 't_m4_1', type: 'income', date: `${shiftYM(CURRENT_YM, -4)}-01`, amount: 42000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
+          { id: 't_m4_2', type: 'income', date: `${shiftYM(CURRENT_YM, -4)}-15`, amount: 4500, payee: 'Freelance Design', categoryId: 'cat_other', accountId: 'acc_gcash', toAccountId: '', label: 'Side Gig', notes: '' },
+          { id: 't_m4_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -4)}-07`, amount: 2980, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
+          { id: 't_m4_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -4)}-14`, amount: 5100, payee: 'S&R Shopping', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Bulk groceries' },
+          { id: 't_m4_5', type: 'expense', date: `${shiftYM(CURRENT_YM, -4)}-25`, amount: 2400, payee: 'Uniqlo', categoryId: 'cat_shop', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Work clothes' },
+          // 3 months ago
+          { id: 't_m3_1', type: 'income', date: `${shiftYM(CURRENT_YM, -3)}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
+          { id: 't_m3_2', type: 'expense', date: `${shiftYM(CURRENT_YM, -3)}-05`, amount: 3400, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
+          { id: 't_m3_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -3)}-11`, amount: 3900, payee: 'Puregold', categoryId: 'cat_groc', accountId: 'acc_cash', toAccountId: '', label: '', notes: '' },
+          { id: 't_m3_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -3)}-19`, amount: 2100, payee: 'Petron', categoryId: 'cat_trans', accountId: 'acc_gcash', toAccountId: '', label: '', notes: '' },
+          { id: 't_m3_5', type: 'transfer', date: `${shiftYM(CURRENT_YM, -3)}-20`, amount: 5000, payee: 'BDO CC Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' },
+          // 2 months ago
+          { id: 't_m2_1', type: 'income', date: `${shiftYM(CURRENT_YM, -2)}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
+          { id: 't_m2_2', type: 'expense', date: `${shiftYM(CURRENT_YM, -2)}-06`, amount: 3100, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
+          { id: 't_m2_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -2)}-10`, amount: 1699, payee: 'PLDT Fiber', categoryId: 'cat_bills', accountId: 'acc_bank', toAccountId: '', label: 'Internet', notes: '' },
+          { id: 't_m2_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -2)}-15`, amount: 4250, payee: 'SM Supermarket', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: '' },
+          { id: 't_m2_5', type: 'expense', date: `${shiftYM(CURRENT_YM, -2)}-24`, amount: 1950, payee: 'Shopee', categoryId: 'cat_shop', accountId: 'acc_gcash', toAccountId: '', label: 'Online', notes: 'Home essentials' },
+          // Last month
+          { id: 't_m1_1', type: 'income', date: `${shiftYM(CURRENT_YM, -1)}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
+          { id: 't_m1_2', type: 'income', date: `${shiftYM(CURRENT_YM, -1)}-16`, amount: 6500, payee: 'Bonus / Incentive', categoryId: 'cat_other', accountId: 'acc_bank', toAccountId: '', label: 'Bonus', notes: '' },
+          { id: 't_m1_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -1)}-04`, amount: 3350, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
+          { id: 't_m1_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -1)}-09`, amount: 4600, payee: 'Landers', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Groceries' },
+          { id: 't_m1_5', type: 'expense', date: `${shiftYM(CURRENT_YM, -1)}-14`, amount: 1450, payee: 'Starbucks & Dinner', categoryId: 'cat_food', accountId: 'acc_cash', toAccountId: '', label: '', notes: '' },
+          { id: 't_m1_6', type: 'expense', date: `${shiftYM(CURRENT_YM, -1)}-21`, amount: 1800, payee: 'Shell Gas', categoryId: 'cat_trans', accountId: 'acc_cash', toAccountId: '', label: '', notes: '' },
+          { id: 't_m1_7', type: 'transfer', date: `${shiftYM(CURRENT_YM, -1)}-22`, amount: 4000, payee: 'Loan Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_loan', label: 'Loan', notes: '' },
+          // Current month
+          { id: 't1', type: 'income', date: `${CURRENT_YM}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
           { id: 't2', type: 'expense', date: `${CURRENT_YM}-05`, amount: 3200, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
           { id: 't3', type: 'expense', date: `${CURRENT_YM}-10`, amount: 2450, payee: 'SM Supermarket', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Weekly groceries' },
+          { id: 't6', type: 'expense', date: `${CURRENT_YM}-14`, amount: 1750, payee: 'Shell Gas', categoryId: 'cat_trans', accountId: 'acc_gcash', toAccountId: '', label: 'Fuel', notes: '' },
+          { id: 't7', type: 'expense', date: `${CURRENT_YM}-18`, amount: 2890, payee: 'Lazada', categoryId: 'cat_shop', accountId: 'acc_cc', toAccountId: '', label: 'Gifts', notes: 'Holiday gifts' },
+          { id: 't8', type: 'expense', date: `${CURRENT_YM}-21`, amount: 980, payee: 'GrabFood', categoryId: 'cat_food', accountId: 'acc_gcash', toAccountId: '', label: 'Dinner', notes: '' },
+          { id: 't9', type: 'income', date: `${CURRENT_YM}-24`, amount: 8000, payee: '13th Month / Freelance', categoryId: 'cat_other', accountId: 'acc_bank', toAccountId: '', label: 'Bonus', notes: '' },
           { id: 't4', type: 'expense', date: TODAY_ISO, amount: 420, payee: 'Jollibee', categoryId: 'cat_food', accountId: 'acc_cash', toAccountId: '', label: '', notes: 'Lunch' },
           { id: 't5', type: 'transfer', date: TODAY_ISO, amount: 2000, payee: 'BDO CC Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' }
         ],
@@ -658,6 +779,43 @@
 
     function renderDashboardWidget(id, monthTx, totalExpense) {
       const handle = `<span class="drag-handle" data-drag-handle title="Drag to reorder">⋮⋮</span>`;
+      if (id === 'netEarnings') {
+        const months = [-2, -1, 0].map(d => shiftYM(state.selectedYM, d));
+        const series = months.map(ym => getMonthTotals(ym));
+        const prevM = series[1];
+        const currM = series[2];
+        const chartSvg = buildNetEarningsChartSVG(series, 'bar', 'all', 320, 145);
+        return `
+          <section class="card" data-widget-id="netEarnings">
+            <div class="card-head">
+              <div class="card-head-left">${handle}<div><div class="card-title">Net Earnings</div><div class="card-sub">3-month income vs. expense</div></div></div>
+              <button class="link-btn" data-open-ne>Details →</button>
+            </div>
+            ${chartSvg}
+            <table class="ne-table">
+              <thead>
+                <tr><th>Type</th><th>${prevM.shortLabel}</th><th>${currM.shortLabel}</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="dot" style="background:var(--green)"></span>Income</td>
+                  <td class="text-green">${money(prevM.income)}</td>
+                  <td class="text-green">${money(currM.income)}</td>
+                </tr>
+                <tr>
+                  <td><span class="dot" style="background:var(--red)"></span>Expense</td>
+                  <td class="text-red">${prevM.expense > 0 ? '-' : ''}${money(prevM.expense)}</td>
+                  <td class="text-red">${currM.expense > 0 ? '-' : ''}${money(currM.expense)}</td>
+                </tr>
+                <tr>
+                  <td><span class="dot" style="background:var(--blue)"></span>Net Earnings</td>
+                  <td class="${prevM.net >= 0 ? 'text-green' : 'text-red'}">${money(prevM.net)}</td>
+                  <td class="${currM.net >= 0 ? 'text-green' : 'text-red'}">${money(currM.net)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>`;
+      }
       if (id === 'netWorthChart') {
         const months = [-5,-4,-3,-2,-1,0].map(d => shiftYM(state.selectedYM, d));
         const pts = months.map(ym => {
@@ -733,8 +891,11 @@
       if (id === 'dailyBar') {
         const [yr, mo] = state.selectedYM.split('-').map(Number);
         const daysInMonth = new Date(yr, mo, 0).getDate();
-        const daily = Array.from({length: Math.min(14, daysInMonth)}, (_, i) => {
-          const day = Math.max(1, TODAY.getDate() - (13 - i));
+        const isCurrentMonth = state.selectedYM === CURRENT_YM;
+        const endDay = isCurrentMonth ? Math.min(TODAY.getDate(), daysInMonth) : daysInMonth;
+        const count = Math.min(7, endDay);
+        const daily = Array.from({length: count}, (_, i) => {
+          const day = endDay - (count - 1 - i);
           const iso = `${state.selectedYM}-${String(day).padStart(2,'0')}`;
           const sum = monthTx.filter(t => t.type === 'expense' && t.date === iso).reduce((s,t) => s + Number(t.amount), 0);
           return { day, sum };
@@ -743,7 +904,7 @@
         return `
           <section class="card" data-widget-id="dailyBar">
             <div class="card-head">
-              <div class="card-head-left">${handle}<div><div class="card-title">Daily Summary</div><div class="card-sub">Recent daily expenses</div></div></div>
+              <div class="card-head-left">${handle}<div><div class="card-title">Daily Summary</div><div class="card-sub">Last 7 days expenses</div></div></div>
             </div>
             <div class="bar-chart">
               ${daily.map(d => `<div class="bar-col"><div class="bar-fill" style="height:${Math.round((d.sum/maxD)*100)}%" title="${money(d.sum)}"></div><span class="bar-lbl">${d.day}</span></div>`).join('')}
@@ -887,22 +1048,47 @@
       const activeAssets = state.accounts.filter(a => a.type === 'asset' && !a.closed);
       const activeLiabs = state.accounts.filter(a => a.type === 'liability' && !a.closed);
       const closedAccs = state.accounts.filter(a => a.closed);
+      const inferSubtype = a => {
+        if (a.subtype) return a.subtype;
+        const n = (a.name || '').toLowerCase();
+        if (a.type === 'liability') {
+          if (n.includes('card') || n.includes('cc')) return 'Credit Card';
+          if (n.includes('car')) return 'Car Loan';
+          if (n.includes('home') || n.includes('house') || n.includes('mortgage')) return 'Home Loan';
+          if (n.includes('loan')) return 'Personal Loan';
+          return 'Other Liability';
+        }
+        if (n.includes('gcash') || n.includes('maya') || n.includes('wallet') && !n.includes('cash')) return 'E-Wallet';
+        if (n.includes('cash')) return 'Cash';
+        if (n.includes('saving')) return 'Savings';
+        if (n.includes('bank') || n.includes('bpi') || n.includes('bdo') || n.includes('union')) return 'Bank';
+        if (n.includes('invest') || n.includes('stock') || n.includes('crypto')) return 'Investment';
+        return 'Other Asset';
+      };
+      const accRow = (a, cls, closed = false) => `
+        <div class="set-row" style="cursor:pointer${closed ? ';opacity:0.8' : ''}" data-edit-acc="${a.id}">
+          <div>
+            <div style="font-weight:600">${a.name}${closed ? ' <span class="pinned-tag">Closed</span>' : ''}</div>
+            <div class="card-sub" style="margin-top:1px">${inferSubtype(a)}</div>
+          </div>
+          <span class="${cls}" style="font-weight:700">${money(computeAccountBalance(a.id))}</span>
+        </div>`;
       return `
         <section class="card">
           <div class="card-head">
             <div><div class="card-title">Assets</div><div class="card-sub">Cash, banks & e-wallets</div></div>
             <button class="btn btn-sm btn-primary" id="addAccountBtn">+ Account</button>
           </div>
-          ${activeAssets.map(a => `<div class="set-row" style="cursor:pointer" data-edit-acc="${a.id}"><span style="font-weight:600">${a.name}</span><span class="text-green" style="font-weight:700">${money(computeAccountBalance(a.id))}</span></div>`).join('') || `<div class="empty">No active assets</div>`}
+          ${activeAssets.map(a => accRow(a, 'text-green')).join('') || `<div class="empty">No active assets</div>`}
         </section>
         <section class="card">
           <div class="card-head"><div><div class="card-title">Liabilities & Loans</div><div class="card-sub">Credit cards & loans</div></div></div>
-          ${activeLiabs.map(a => `<div class="set-row" style="cursor:pointer" data-edit-acc="${a.id}"><span style="font-weight:600">${a.name}</span><span class="text-red" style="font-weight:700">${money(computeAccountBalance(a.id))}</span></div>`).join('') || `<div class="empty">No active liabilities</div>`}
+          ${activeLiabs.map(a => accRow(a, 'text-red')).join('') || `<div class="empty">No active liabilities</div>`}
         </section>
         ${closedAccs.length ? `
         <section class="card">
           <div class="card-head"><div><div class="card-title">Closed / Paid-Off</div><div class="card-sub">Hidden from dropdowns, kept in history</div></div></div>
-          ${closedAccs.map(a => `<div class="set-row" style="cursor:pointer;opacity:0.8" data-edit-acc="${a.id}"><span>${a.name} <span class="pinned-tag">Closed</span></span><span class="text-muted">${money(computeAccountBalance(a.id))}</span></div>`).join('')}
+          ${closedAccs.map(a => accRow(a, 'text-muted', true)).join('')}
         </section>` : ''}
         <section class="card">
           <div class="card-title" style="margin-bottom:10px;">Currency & Data</div>
@@ -968,9 +1154,230 @@
       });
     }
 
+    /* Net Earnings Helpers & Full-Screen View */
+    function getMonthTotals(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m - 1, 1);
+      const shortLabel = d.toLocaleDateString('en-US', { month: 'short' });
+      const longLabel = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const txs = state.transactions.filter(t => t.date.startsWith(ym));
+      const income = txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
+      const expense = txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+      return { ym, shortLabel, longLabel, income, expense, net: income - expense, projected: false };
+    }
+
+    function buildNetEarningsChartSVG(series, mode, txType, W = 340, H = 190) {
+      const padL = 44, padR = 10, padT = 14, padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const vals = [];
+      for (const s of series) {
+        if (txType === 'all' || txType === 'income') vals.push(s.income);
+        if (txType === 'all' || txType === 'expense') vals.push(s.expense);
+      }
+      const rawMax = Math.max(100, ...vals);
+      const step = Math.pow(10, Math.floor(Math.log10(rawMax))) / 2;
+      const maxV = Math.ceil(rawMax / step) * step || 100;
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => maxV * f);
+      const yPos = v => padT + plotH - (v / maxV) * plotH;
+
+      let grid = ticks.map(t => {
+        const y = yPos(t);
+        const lbl = t >= 1000 ? `${(t / 1000).toFixed(t % 1000 === 0 ? 0 : 1)}k` : String(Math.round(t));
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#232329" stroke-width="1"/>
+                <text x="${padL - 6}" y="${y + 3}" fill="#71717a" font-size="9" text-anchor="end">${lbl}</text>`;
+      }).join('');
+
+      let body = '';
+      const n = series.length;
+      if (mode === 'bar') {
+        const groupW = plotW / Math.max(1, n);
+        const barW = Math.max(4, Math.min(26, txType === 'all' ? groupW * 0.34 : groupW * 0.52));
+        body = series.map((s, i) => {
+          const cx = padL + i * groupW + groupW / 2;
+          let bars = '';
+          if (txType === 'all') {
+            const eH = Math.max(s.expense > 0 ? 2 : 0, (s.expense / maxV) * plotH);
+            const iH = Math.max(s.income > 0 ? 2 : 0, (s.income / maxV) * plotH);
+            bars += `<rect x="${cx - barW - 1}" y="${padT + plotH - eH}" width="${barW}" height="${eH}" rx="2" fill="#fb7185" opacity="${s.projected ? 0.55 : 1}"/>`;
+            bars += `<rect x="${cx + 1}" y="${padT + plotH - iH}" width="${barW}" height="${iH}" rx="2" fill="#10b981" opacity="${s.projected ? 0.55 : 1}"/>`;
+          } else if (txType === 'expense') {
+            const eH = Math.max(s.expense > 0 ? 2 : 0, (s.expense / maxV) * plotH);
+            bars += `<rect x="${cx - barW / 2}" y="${padT + plotH - eH}" width="${barW}" height="${eH}" rx="2" fill="#fb7185" opacity="${s.projected ? 0.55 : 1}"/>`;
+          } else {
+            const iH = Math.max(s.income > 0 ? 2 : 0, (s.income / maxV) * plotH);
+            bars += `<rect x="${cx - barW / 2}" y="${padT + plotH - iH}" width="${barW}" height="${iH}" rx="2" fill="#10b981" opacity="${s.projected ? 0.55 : 1}"/>`;
+          }
+          const showLbl = n <= 6 || i % 2 === 0 || i === n - 1;
+          const lbl = showLbl ? `<text x="${cx}" y="${H - 6}" fill="${s.projected ? '#38bdf8' : '#71717a'}" font-size="9" text-anchor="middle">${s.shortLabel}${s.projected ? '*' : ''}</text>` : '';
+          return bars + lbl;
+        }).join('');
+      } else {
+        const xPos = i => padL + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1));
+        if (txType === 'all' || txType === 'expense') {
+          const pts = series.map((s, i) => `${xPos(i)},${yPos(s.expense)}`).join(' ');
+          body += `<polyline fill="none" stroke="#fb7185" stroke-width="2.5" points="${pts}" />`;
+          body += series.map((s, i) => `<circle cx="${xPos(i)}" cy="${yPos(s.expense)}" r="3" fill="#fb7185" />`).join('');
+        }
+        if (txType === 'all' || txType === 'income') {
+          const pts = series.map((s, i) => `${xPos(i)},${yPos(s.income)}`).join(' ');
+          body += `<polyline fill="none" stroke="#10b981" stroke-width="2.5" points="${pts}" />`;
+          body += series.map((s, i) => `<circle cx="${xPos(i)}" cy="${yPos(s.income)}" r="3" fill="#10b981" />`).join('');
+        }
+        body += series.map((s, i) => {
+          const showLbl = n <= 6 || i % 2 === 0 || i === n - 1;
+          return showLbl ? `<text x="${xPos(i)}" y="${H - 6}" fill="${s.projected ? '#38bdf8' : '#71717a'}" font-size="9" text-anchor="middle">${s.shortLabel}${s.projected ? '*' : ''}</text>` : '';
+        }).join('');
+      }
+      return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">${grid}${body}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#3f3f46" stroke-width="1"/></svg>`;
+    }
+
+    function openNetEarningsView() {
+      let viewTab = 'chart';
+      let chartMode = 'bar';
+      let futureProjection = false;
+      let txType = 'all';
+      let rangeMonths = 12;
+
+      const buildSeries = () => {
+        const list = [];
+        for (let i = rangeMonths - 1; i >= 0; i--) {
+          list.push(getMonthTotals(shiftYM(state.selectedYM, -i)));
+        }
+        if (futureProjection) {
+          const nonZeroInc = list.filter(x => x.income > 0);
+          const nonZeroExp = list.filter(x => x.expense > 0);
+          const avgInc = nonZeroInc.length ? nonZeroInc.reduce((s, x) => s + x.income, 0) / nonZeroInc.length : 0;
+          const avgExp = nonZeroExp.length ? nonZeroExp.reduce((s, x) => s + x.expense, 0) / nonZeroExp.length : 0;
+          const remExp = state.reminders.filter(r => r.autoLog && !r.paid).reduce((s, r) => s + Number(r.amount || 0), 0);
+          for (let f = 1; f <= 3; f++) {
+            const ym = shiftYM(state.selectedYM, f);
+            const [y, m] = ym.split('-').map(Number);
+            const d = new Date(y, m - 1, 1);
+            const inc = Math.round(avgInc);
+            const exp = Math.round(Math.max(avgExp, remExp));
+            list.push({
+              ym,
+              shortLabel: d.toLocaleDateString('en-US', { month: 'short' }),
+              longLabel: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+              income: inc,
+              expense: exp,
+              net: inc - exp,
+              projected: true
+            });
+          }
+        }
+        return list;
+      };
+
+      const renderView = () => {
+        const series = buildSeries();
+        const tableRows = [...series].reverse();
+        const bodyHtml = viewTab === 'chart' ? `
+          <div class="card">
+            ${buildNetEarningsChartSVG(series, chartMode, txType, 340, 210)}
+            <div class="ne-legend">
+              ${txType !== 'income' ? `<span><i class="dot" style="background:var(--red);margin-right:4px"></i>Expense</span>` : ''}
+              ${txType !== 'expense' ? `<span><i class="dot" style="background:var(--green);margin-right:4px"></i>Income</span>` : ''}
+            </div>
+            ${futureProjection ? `<div class="card-sub" style="text-align:right;margin-top:4px;color:var(--blue)">* Projected from averages &amp; active reminders</div>` : ''}
+          </div>
+          <div class="ne-controls">
+            <div class="ne-chart-toggle">
+              <button type="button" class="ne-toggle-btn ${chartMode === 'bar' ? 'active' : ''}" id="neModeBar" title="Bar Chart">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="10" width="4" height="10" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="16" y="12" width="4" height="8" rx="1"/></svg>
+              </button>
+              <button type="button" class="ne-toggle-btn ${chartMode === 'line' ? 'active' : ''}" id="neModeLine" title="Line Chart">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/></svg>
+              </button>
+            </div>
+            <div class="ne-switch-wrap" id="neProjToggle">
+              <span>Future Projection</span>
+              <div class="ne-switch ${futureProjection ? 'on' : ''}"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="field">
+              <label>Transaction Type</label>
+              <select class="select" id="neTxType">
+                <option value="all" ${txType === 'all' ? 'selected' : ''}>All</option>
+                <option value="income" ${txType === 'income' ? 'selected' : ''}>Income</option>
+                <option value="expense" ${txType === 'expense' ? 'selected' : ''}>Expense</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Date Range</label>
+              <select class="select" id="neRange">
+                <option value="12" ${rangeMonths === 12 ? 'selected' : ''}>Last 12 Months</option>
+                <option value="6" ${rangeMonths === 6 ? 'selected' : ''}>Last 6 Months</option>
+                <option value="3" ${rangeMonths === 3 ? 'selected' : ''}>Last 3 Months</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label>Frequency</label>
+              <select class="select" id="neFreq">
+                <option value="monthly" selected>Monthly</option>
+              </select>
+            </div>
+          </div>
+        ` : `
+          <div class="card">
+            <div class="ne-list-row ne-list-head">
+              <div>Month</div>
+              <div class="ne-list-val">Income</div>
+              <div class="ne-list-val">Expense</div>
+              <div class="ne-list-val">Net Earnings</div>
+            </div>
+            ${tableRows.map(r => `
+              <div class="ne-list-row">
+                <div style="font-weight:600">${r.longLabel}${r.projected ? ' <span class="badge badge-blue" style="padding:1px 6px;font-size:9px">Est</span>' : ''}</div>
+                <div class="ne-list-val text-green">${money(r.income)}</div>
+                <div class="ne-list-val text-red">${r.expense > 0 ? '-' : ''}${money(r.expense)}</div>
+                <div class="ne-list-val ${r.net >= 0 ? 'text-green' : 'text-red'}">${money(r.net)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+
+        document.getElementById('modalRoot').innerHTML = `
+          <div class="ne-overlay" id="neOverlay">
+            <div class="ne-topbar">
+              <div class="ne-topbar-left">
+                <button class="icon-btn" id="closeNeView" title="Back">←</button>
+                <div style="font-size:17px;font-weight:700">Net Earnings</div>
+              </div>
+              <span class="badge">${rangeMonths}M${futureProjection ? ' + Proj' : ''}</span>
+            </div>
+            <div class="ne-body">${bodyHtml}</div>
+            <div class="ne-bottom-tabs">
+              <button type="button" class="ne-tab-btn ${viewTab === 'chart' ? 'active' : ''}" id="neTabChart">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="10" width="4" height="10" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="16" y="12" width="4" height="8" rx="1"/></svg>
+                <span>Chart</span>
+              </button>
+              <button type="button" class="ne-tab-btn ${viewTab === 'table' ? 'active' : ''}" id="neTabTable">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+                <span>Table</span>
+              </button>
+            </div>
+          </div>`;
+
+        document.getElementById('closeNeView').onclick = closeModal;
+        document.getElementById('neTabChart').onclick = () => { viewTab = 'chart'; renderView(); };
+        document.getElementById('neTabTable').onclick = () => { viewTab = 'table'; renderView(); };
+        document.getElementById('neModeBar')?.addEventListener('click', () => { chartMode = 'bar'; renderView(); });
+        document.getElementById('neModeLine')?.addEventListener('click', () => { chartMode = 'line'; renderView(); });
+        document.getElementById('neProjToggle')?.addEventListener('click', () => { futureProjection = !futureProjection; renderView(); });
+        document.getElementById('neTxType')?.addEventListener('change', e => { txType = e.target.value; renderView(); });
+        document.getElementById('neRange')?.addEventListener('change', e => { rangeMonths = Number(e.target.value); renderView(); });
+      };
+
+      renderView();
+    }
+
     /* Event Binders */
     function bindDashboardEvents() {
       document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { state.tab = b.dataset.goto; saveState(); render(); });
+      document.querySelectorAll('[data-open-ne]').forEach(b => b.onclick = () => openNetEarningsView());
       document.querySelectorAll('[data-edit-tx]').forEach(el => el.onclick = () => openTransactionModal(el.dataset.editTx));
       attachPointerSort(document.getElementById('dashboardDragList'), '[data-widget-id]', order => {
         const hidden = state.settings.dashboardOrder.filter(id => !order.includes(id));
@@ -1098,6 +1505,7 @@
         document.getElementById('openCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('txAmount').value, val => { document.getElementById('txAmount').value = val; });
         document.getElementById('openCalBtn').onclick = () => openCalendarPicker(selectedDate, iso => { selectedDate = iso; document.getElementById('txDateText').textContent = formatDisplayDate(iso); });
 
+        /* Bluecoins-style Payee Auto-Fill */
         const payeeInp = document.getElementById('txPayee');
         const sugBox = document.getElementById('payeeSuggest');
         payeeInp.oninput = () => {
@@ -1161,7 +1569,7 @@
       renderForm();
     }
 
-    /* Calculator Popup with Discount % */
+    /* Calculator Popup with Discount/Markup Percentage Math */
     function safeEval(expr) {
       let clean = (expr || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/[^0-9+\-*/.%()]/g, '');
       clean = clean.replace(/(\d+(?:\.\d+)?)([+\-])(\d+(?:\.\d+)?)%/g, '($1$2($1*$3/100))');
@@ -1225,7 +1633,7 @@
       renderCalc();
     }
 
-    /* Calendar Popup */
+    /* Custom Dark Calendar Popup */
     function openCalendarPicker(initialIso, onPick) {
       let [viewY, viewM] = (initialIso || TODAY_ISO).split('-').map(Number);
       const renderCal = () => {
@@ -1268,16 +1676,28 @@
 
     function openAccountModal(editId = null) {
       const acc = editId ? getAccount(editId) : null;
+      const subtypes = {
+        asset: ['Cash', 'Bank', 'E-Wallet', 'Savings', 'Investment', 'Other Asset'],
+        liability: ['Credit Card', 'Personal Loan', 'Car Loan', 'Home Loan', 'Other Liability']
+      };
+      const curType = acc?.type === 'liability' ? 'liability' : 'asset';
+      const curSub = acc?.subtype || (curType === 'liability' ? 'Credit Card' : 'Cash');
+      const renderSubOpts = (type, selected) =>
+        (subtypes[type] || subtypes.asset).map(s => `<option value="${s}" ${s === selected ? 'selected' : ''}>${s}</option>`).join('');
+
       document.getElementById('modalRoot').innerHTML = `
         <div class="overlay" id="accOverlay">
           <div class="modal">
             <div class="modal-head"><div class="modal-title">${acc ? 'Edit' : 'New'} Account</div><button class="icon-btn" id="closeAcc">✕</button></div>
             <div class="field"><label>Name</label><input class="input" id="accName" value="${acc?.name || ''}" placeholder="e.g. BPI Savings, Car Loan" /></div>
-            <div class="field"><label>Type</label>
+            <div class="field"><label>Category</label>
               <select class="select" id="accType">
-                <option value="asset" ${acc?.type!=='liability'?'selected':''}>Asset</option>
-                <option value="liability" ${acc?.type==='liability'?'selected':''}>Liability / Loan / Credit Card</option>
+                <option value="asset" ${curType !== 'liability' ? 'selected' : ''}>Asset</option>
+                <option value="liability" ${curType === 'liability' ? 'selected' : ''}>Liability / Loan / Credit Card</option>
               </select>
+            </div>
+            <div class="field"><label>Account Type</label>
+              <select class="select" id="accSubtype">${renderSubOpts(curType, curSub)}</select>
             </div>
             <div class="field"><label>Initial Balance (${state.settings.currency})</label><input class="input" type="number" step="0.01" id="accInit" value="${acc ? acc.initialBalance : 0}" /></div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
@@ -1288,13 +1708,18 @@
         </div>`;
       document.getElementById('closeAcc').onclick = closeModal;
       document.getElementById('accOverlay').onclick = e => { if (e.target.id === 'accOverlay') closeModal(); };
+      document.getElementById('accType').onchange = e => {
+        const nextType = e.target.value;
+        document.getElementById('accSubtype').innerHTML = renderSubOpts(nextType, subtypes[nextType][0]);
+      };
       document.getElementById('saveAccBtn').onclick = () => {
         const name = document.getElementById('accName').value.trim();
         if (!name) return;
         const type = document.getElementById('accType').value;
+        const subtype = document.getElementById('accSubtype').value;
         const initialBalance = parseFloat(document.getElementById('accInit').value) || 0;
-        if (acc) { acc.name = name; acc.type = type; acc.initialBalance = initialBalance; }
-        else state.accounts.push({ id: uid('acc'), name, type, initialBalance, closed: false });
+        if (acc) { acc.name = name; acc.type = type; acc.subtype = subtype; acc.initialBalance = initialBalance; }
+        else state.accounts.push({ id: uid('acc'), name, type, subtype, initialBalance, closed: false });
         saveState(); closeModal(); render();
       };
       document.getElementById('toggleCloseAccBtn')?.addEventListener('click', () => {
@@ -1388,7 +1813,7 @@
       };
     }
 
-    /* Settings Drawer */
+    /* Settings Slide-Over Drawer */
     function openSettingsDrawer() {
       const renderDrawer = () => {
         document.getElementById('modalRoot').innerHTML = `
