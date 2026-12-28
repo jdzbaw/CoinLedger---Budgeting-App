@@ -1899,7 +1899,7 @@
     function openAccountModal(editId = null) {
       const acc = editId ? getAccount(editId) : null;
       const subtypes = state.settings.accountSubtypes || DEFAULT_SUBTYPES;
-      const curType = acc?.type === 'liability' ? 'liability' : 'asset';
+      let curType = acc?.type === 'liability' ? 'liability' : 'asset';
       const curList = subtypes[curType] || DEFAULT_SUBTYPES[curType];
       const curSub = acc?.subtype || curList[0];
       const renderSubOpts = (type, selected) => {
@@ -1914,10 +1914,10 @@
             <div class="modal-head"><div class="modal-title">${acc ? 'Edit' : 'New'} Account</div><button class="icon-btn" id="closeAcc">✕</button></div>
             <div class="field"><label>Name</label><input class="input" id="accName" value="${acc?.name || ''}" /></div>
             <div class="field"><label>Category</label>
-              <select class="select" id="accType">
-                <option value="asset" ${curType !== 'liability' ? 'selected' : ''}>Asset</option>
-                <option value="liability" ${curType === 'liability' ? 'selected' : ''}>Liability / Loan / Credit Card</option>
-              </select>
+              <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:0;">
+                <button type="button" data-acc-cat="asset" class="${curType === 'asset' ? 'active-income' : ''}">Assets</button>
+                <button type="button" data-acc-cat="liability" class="${curType === 'liability' ? 'active-expense' : ''}">Liabilities</button>
+              </div>
             </div>
             <div class="field"><label>Account Type</label>
               <select class="select" id="accSubtype">${renderSubOpts(curType, curSub)}</select>
@@ -1931,14 +1931,21 @@
         </div>`;
       document.getElementById('closeAcc').onclick = closeModal;
       document.getElementById('accOverlay').onclick = e => { if (e.target.id === 'accOverlay') closeModal(); };
-      document.getElementById('accType').onchange = e => {
-        const nextType = e.target.value;
-        document.getElementById('accSubtype').innerHTML = renderSubOpts(nextType, subtypes[nextType][0]);
-      };
+      document.querySelectorAll('[data-acc-cat]').forEach(btn => {
+        btn.onclick = () => {
+          curType = btn.dataset.accCat;
+          document.querySelectorAll('[data-acc-cat]').forEach(b => {
+            b.className = b.dataset.accCat === curType
+              ? (curType === 'asset' ? 'active-income' : 'active-expense')
+              : '';
+          });
+          document.getElementById('accSubtype').innerHTML = renderSubOpts(curType, (subtypes[curType] || DEFAULT_SUBTYPES[curType])[0]);
+        };
+      });
       document.getElementById('saveAccBtn').onclick = () => {
         const name = document.getElementById('accName').value.trim();
         if (!name) return;
-        const type = document.getElementById('accType').value;
+        const type = curType;
         const subtype = document.getElementById('accSubtype').value;
         const initialBalance = parseFloat(document.getElementById('accInit').value) || 0;
         if (acc) { acc.name = name; acc.type = type; acc.subtype = subtype; acc.initialBalance = initialBalance; }
