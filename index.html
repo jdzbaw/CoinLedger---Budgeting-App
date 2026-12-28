@@ -49,7 +49,6 @@
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-logo { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
     .brand-title { font-size: 16px; font-weight: 700; line-height: 1.1; }
-    .brand-sub { font-size: 11px; color: var(--muted); }
     .header-actions { display: flex; align-items: center; gap: 8px; }
     .month-pill {
       display: flex; align-items: center; gap: 8px;
@@ -422,10 +421,7 @@
             <rect x="26" y="66" width="12" height="6"/><rect x="41" y="66" width="18" height="6"/><rect x="62" y="66" width="12" height="6"/>
           </g>
         </svg>
-        <div>
-          <div class="brand-title">CoinLedger</div>
-          <div class="brand-sub">Personal Finance</div>
-        </div>
+        <div class="brand-title">CoinLedger</div>
       </div>
       <div class="header-actions">
         <div class="month-pill">
@@ -1005,7 +1001,7 @@
       return `
         <section class="card">
           <div class="card-head">
-            <div><div class="card-title">Monthly Budgets</div><div class="card-sub">Tap a category to edit limit</div></div>
+            <div class="card-title">Monthly Budgets</div>
             <button class="btn btn-sm" id="addCategoryBtn">+ Category</button>
           </div>
           <div class="prog-list">
@@ -1029,7 +1025,7 @@
       return `
         <section class="card">
           <div class="card-head">
-            <div><div class="card-title">Reminders & Auto-Deduct</div><div class="card-sub">Upcoming recurring bills</div></div>
+            <div class="card-title">Reminders & Auto-Deduct</div>
             <button class="btn btn-sm btn-primary" id="addReminderBtn">+ Reminder</button>
           </div>
           ${sorted.length ? sorted.map(r => `
@@ -1070,10 +1066,7 @@
       };
       const accRow = (a, cls, closed = false) => `
         <div class="set-row" style="cursor:pointer${closed ? ';opacity:0.8' : ''}" data-edit-acc="${a.id}">
-          <div>
-            <div style="font-weight:600">${a.name}${closed ? ' <span class="pinned-tag">Closed</span>' : ''}</div>
-            <div class="card-sub" style="margin-top:1px">${inferSubtype(a)}</div>
-          </div>
+          <div style="font-weight:600">${a.name}${closed ? ' <span class="pinned-tag">Closed</span>' : ''}</div>
           <span class="${cls}" style="font-weight:700">${money(computeAccountBalance(a.id))}</span>
         </div>`;
       const renderGroupedAccounts = (list, cls, emptyText) => {
@@ -1094,18 +1087,18 @@
       return `
         <section class="card">
           <div class="card-head">
-            <div><div class="card-title">Assets</div><div class="card-sub">Cash, banks & e-wallets</div></div>
+            <div class="card-title">Assets</div>
             <button class="btn btn-sm btn-primary" id="addAccountBtn">+ Account</button>
           </div>
           ${renderGroupedAccounts(activeAssets, 'text-green', 'No active assets')}
         </section>
         <section class="card">
-          <div class="card-head"><div><div class="card-title">Liabilities & Loans</div><div class="card-sub">Credit cards & loans</div></div></div>
+          <div class="card-head"><div class="card-title">Liabilities & Loans</div></div>
           ${renderGroupedAccounts(activeLiabs, 'text-red', 'No active liabilities')}
         </section>
         ${closedAccs.length ? `
         <section class="card">
-          <div class="card-head"><div><div class="card-title">Closed / Paid-Off</div><div class="card-sub">Hidden from dropdowns, kept in history</div></div></div>
+          <div class="card-head"><div class="card-title">Closed / Paid-Off</div></div>
           ${closedAccs.map(a => accRow(a, 'text-muted', true)).join('')}
         </section>` : ''}
         <section class="card">
@@ -2036,8 +2029,7 @@
                 <button class="icon-btn" id="closeSet">✕</button>
               </div>
               <div class="card" style="margin-bottom:14px;">
-                <div class="card-title" style="margin-bottom:4px;">Dashboard Sections</div>
-                <div class="card-sub" style="margin-bottom:10px;">Toggle visibility or drag ⋮⋮ to reorder</div>
+                <div class="card-title" style="margin-bottom:10px;">Dashboard Sections</div>
                 <div class="set-row">
                   <div class="set-row-left"><span class="pinned-tag">Pinned</span><span>Net Worth Card</span></div>
                   <input type="checkbox" id="togNW" ${state.settings.showNetWorth?'checked':''} />
