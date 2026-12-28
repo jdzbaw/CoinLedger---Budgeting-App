@@ -9,6 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="CoinLedger" />
   <link rel="manifest" href="manifest.json" />
   <title>CoinLedger — Personal Finance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #09090b;
@@ -27,9 +30,14 @@
     html, body {
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       min-height: 100vh;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .nw-amount, .stat-val, .tx-amt, .ne-table td, .ne-list-val, .calc-expr, .calc-res {
+      font-variant-numeric: tabular-nums;
     }
     input[type=number]::-webkit-inner-spin-button,
     input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -214,7 +222,24 @@
       color: var(--muted);
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
       font-size: 11px; font-weight: 600; cursor: pointer; padding: 8px 4px;
-      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+    .nav-btn:active {
+      transform: scale(0.9);
+    }
+    .nav-btn svg {
+      width: 20px; height: 20px;
+      stroke: currentColor; fill: none; stroke-width: 1.8;
+      stroke-linecap: round; stroke-linejoin: round;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .nav-btn.active {
+      color: var(--green);
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.22);
+    }
+    .nav-btn.active svg {
+      transform: translateY(-2px) scale(1.1);
     }
     .nav-btn svg {
       width: 20px; height: 20px;
@@ -227,11 +252,12 @@
       border-color: rgba(16, 185, 129, 0.22);
     }
     .fab {
-      position: fixed; bottom: 76px; right: max(18px, calc(50% - 262px));
+      position: fixed; bottom: 96px; right: max(18px, calc(50% - 262px));
       z-index: 45; width: 54px; height: 54px; border-radius: 50%;
       background: linear-gradient(135deg, #10b981, #38bdf8);
       color: #09090b; border: none; font-size: 28px; font-weight: 700;
-      box-shadow: 0 10px 28px rgba(16,185,129,0.4); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0;
+      box-shadow: 0 8px 24px rgba(16,185,129,0.38); cursor: pointer;
     }
 
     /* Modals & Drawer */
@@ -402,6 +428,40 @@
     }
     .ne-list-head { font-size: 12px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
     .ne-list-val { text-align: right; font-weight: 600; white-space: nowrap; }
+
+    /* Hold-to-delete & Tab switch animations */
+    @keyframes tabFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tab-enter {
+      animation: tabFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tx-row, [data-edit-budget] {
+      transition: transform 0.18s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .holding {
+      transform: scale(0.97);
+      background: rgba(251, 113, 133, 0.16) !important;
+      box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.55) inset;
+    }
+
+    /* Global snappy tap animation for all buttons */
+    button, .btn, .icon-btn, .month-btn, .link-btn, .pill, .fab,
+    .inline-ico-btn, .date-btn, .calc-key, .cal-day,
+    .seg button, .ne-toggle-btn, .ne-tab-btn {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  background-color 0.18s ease,
+                  border-color 0.18s ease,
+                  color 0.18s ease,
+                  opacity 0.15s ease;
+    }
+    button:active, .btn:active, .icon-btn:active, .month-btn:active, .link-btn:active,
+    .pill:active, .fab:active, .inline-ico-btn:active, .date-btn:active,
+    .calc-key:active, .cal-day:active, .seg button:active,
+    .ne-toggle-btn:active, .ne-tab-btn:active {
+      transform: scale(0.92);
+    }
   </style>
 </head>
 <body>
@@ -434,9 +494,9 @@
     </header>
 
     <main class="main" id="mainContent"></main>
-  </div>
-
-  <button class="fab" id="fabAddBtn" title="Add Transaction">+</button>
+  <button class="fab" id="fabAddBtn" title="Add Transaction">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+  </button>
 
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="dashboard">
@@ -742,10 +802,17 @@
     }
 
     /* Main Render */
+    let lastRenderedTab = null;
     function render() {
       document.getElementById('monthLabel').textContent = formatMonth(state.selectedYM);
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
       const main = document.getElementById('mainContent');
+      if (state.tab !== lastRenderedTab) {
+        main.classList.remove('tab-enter');
+        void main.offsetWidth;
+        main.classList.add('tab-enter');
+        lastRenderedTab = state.tab;
+      }
       if (state.tab === 'dashboard') { main.innerHTML = renderDashboard(); bindDashboardEvents(); }
       else if (state.tab === 'transactions') { main.innerHTML = renderTransactions(); bindTransactionsEvents(); }
       else if (state.tab === 'budgets') { main.innerHTML = renderBudgets(); bindBudgetsEvents(); }
@@ -855,9 +922,9 @@
               <button class="link-btn" data-open-nw>Details →</button>
             </div>
             <div style="display:flex;justify-content:flex-end;gap:10px;font-size:10px;color:var(--muted);margin-bottom:4px;">
-              <span><i class="dot" style="background:var(--blue);margin-right:3px"></i>NW</span>
+              <span><i class="dot" style="background:var(--blue);margin-right:3px"></i>Net Worth</span>
               <span><i class="dot" style="background:var(--green);margin-right:3px"></i>Assets</span>
-              <span><i class="dot" style="background:var(--red);margin-right:3px"></i>Liab</span>
+              <span><i class="dot" style="background:var(--red);margin-right:3px"></i>Liabilities</span>
             </div>
             <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
               <line x1="${P}" y1="${y(0)}" x2="${W-P}" y2="${y(0)}" stroke="#232329" stroke-dasharray="3 3"/>
@@ -1590,6 +1657,9 @@
         e.stopPropagation();
         openBudgetReportView();
       });
+      document.querySelectorAll('[data-edit-tx]').forEach(el => {
+        attachLongPress(el, () => confirmDeleteTransaction(el.dataset.editTx), () => openTransactionModal(el.dataset.editTx));
+      });
       attachPointerSort(document.getElementById('dashboardDragList'), '[data-widget-id]', order => {
         state.settings.dashboardOrder = order;
         saveState();
@@ -1809,423 +1879,432 @@
       const inp = document.getElementById('txSearchInput');
       if (inp) inp.oninput = e => { state.txSearch = e.target.value; render(); const n = document.getElementById('txSearchInput'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
       document.querySelectorAll('[data-tx-filter]').forEach(b => b.onclick = () => { state.txFilter = b.dataset.txFilter; render(); });
-      document.querySelectorAll('[data-edit-tx]').forEach(el => el.onclick = () => openTransactionModal(el.dataset.editTx));
+      document.querySelectorAll('[data-edit-tx]').forEach(el => {
+        attachLongPress(el, () => confirmDeleteTransaction(el.dataset.editTx), () => openTransactionModal(el.dataset.editTx));
+      });
     }
 
     function bindBudgetsEvents() {
       document.getElementById('addCategoryBtn')?.addEventListener('click', openCategoryModal);
-      document.querySelectorAll('[data-edit-budget]').forEach(el => el.onclick = () => openBudgetModal(el.dataset.editBudget));
+      document.querySelectorAll('[data-edit-budget]').forEach(el => {
+        attachLongPress(el, () => confirmDeleteCategory(el.dataset.editBudget), () => openBudgetModal(el.dataset.editBudget));
+      });
     }
 
     function bindRemindersEvents() {
       document.getElementById('addReminderBtn')?.addEventListener('click', () => openReminderModal());
-      document.querySelectorAll('[data-edit-rem]').forEach(el => el.onclick = e => {
-        if (e.target.closest('[data-pay-rem]')) return;
-        openReminderModal(el.dataset.editRem);
+      document.querySelectorAll('[data-edit-rem]').forEach(el => {
+        el.onclick = e => {
+          if (e.target.closest('[data-pay-rem]')) return;
+          openReminderModal(el.dataset.editRem);
+        };
       });
-      document.querySelectorAll('[data-pay-rem]').forEach(b => b.onclick = e => {
-        e.stopPropagation();
-        const r = state.reminders.find(x => x.id === b.dataset.payRem);
-        if (!r) return;
-        state.transactions.push({
-          id: uid('tx'), type: 'expense', date: TODAY_ISO, amount: Number(r.amount) || 0,
-          payee: r.title, categoryId: r.categoryId, accountId: r.accountId, toAccountId: '', label: 'Bill', notes: ''
-        });
-        r.paid = true;
-        saveState(); render();
+      document.querySelectorAll('[data-pay-rem]').forEach(btn => {
+        btn.onclick = e => {
+          e.stopPropagation();
+          const r = state.reminders.find(x => x.id === btn.dataset.payRem);
+          if (!r || r.paid) return;
+          state.transactions.push({
+            id: uid('tx'),
+            type: 'expense',
+            date: TODAY_ISO,
+            amount: Number(r.amount) || 0,
+            payee: r.title,
+            categoryId: r.categoryId || (state.categories.find(c => c.type === 'expense')?.id || ''),
+            accountId: r.accountId || (state.accounts.find(a => !a.closed)?.id || ''),
+            toAccountId: '',
+            label: 'Reminder',
+            notes: ''
+          });
+          r.paid = true;
+          saveState();
+          render();
+        };
       });
     }
 
     function bindAccountsEvents() {
       document.getElementById('addAccountBtn')?.addEventListener('click', () => openAccountModal());
-      document.querySelectorAll('[data-edit-acc]').forEach(el => el.onclick = () => openAccountModal(el.dataset.editAcc));
+      document.querySelectorAll('[data-edit-acc]').forEach(el => {
+        el.onclick = () => openAccountModal(el.dataset.editAcc);
+      });
       document.getElementById('accExportBtn')?.addEventListener('click', exportJSON);
       document.getElementById('accImportBtn')?.addEventListener('click', importJSON);
       document.getElementById('accClearDemoBtn')?.addEventListener('click', confirmClearDemo);
     }
 
-    /* Modals */
-    function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
-    function closeSubModal() { document.getElementById('subModalRoot').innerHTML = ''; }
+    function closeModal() {
+      document.getElementById('modalRoot').innerHTML = '';
+      document.getElementById('subModalRoot').innerHTML = '';
+    }
 
-    function openTransactionModal(editId = null) {
-      const existing = editId ? state.transactions.find(t => t.id === editId) : null;
-      let txType = existing ? existing.type : 'expense';
-      let selectedDate = existing ? existing.date : TODAY_ISO;
-      const defaultAcc = state.accounts.find(a => !a.closed)?.id || '';
-      const defaultTo = state.accounts.find(a => a.type==='liability' && !a.closed)?.id || defaultAcc;
-      const expCat = state.categories.find(c => c.type === 'expense')?.id || '';
+    function closeSubModal() {
+      document.getElementById('subModalRoot').innerHTML = '';
+    }
 
-      const renderForm = () => {
-        const cats = state.categories.filter(c => c.type === (txType === 'transfer' ? 'expense' : txType));
-        document.getElementById('modalRoot').innerHTML = `
-          <div class="overlay" id="txOverlay">
-            <div class="modal">
-              <div class="modal-head">
-                <div class="modal-title">${existing ? 'Edit' : 'New'} Transaction</div>
-                <button class="icon-btn" id="closeTxModal">✕</button>
-              </div>
-              <div class="seg">
-                <button type="button" data-tx-type="expense" class="${txType==='expense'?'active-expense':''}">Expense</button>
-                <button type="button" data-tx-type="income" class="${txType==='income'?'active-income':''}">Income</button>
-                <button type="button" data-tx-type="transfer" class="${txType==='transfer'?'active-transfer':''}">Transfer</button>
-              </div>
-              <div class="field">
-                <label>Payee / Description</label>
-                <input class="input" id="txPayee" autocomplete="off" value="${existing?.payee || ''}" />
-                <div id="payeeSuggest"></div>
-              </div>
-              <div class="field-row">
-                <div class="field">
-                  <label>Amount (${state.settings.currency})</label>
-                  <div class="input-with-btn">
-                    <input class="input" type="number" step="0.01" id="txAmount" value="${existing ? existing.amount : ''}" />
-                    <button type="button" class="inline-ico-btn" id="openCalcBtn" title="Calculator">${CALC_SVG}</button>
-                  </div>
-                </div>
-                <div class="field">
-                  <label>Date</label>
-                  <button type="button" class="date-btn" id="openCalBtn">
-                    <span id="txDateText">${formatDisplayDate(selectedDate)}</span>
-                    <span style="display:inline-flex;color:var(--muted)">${CAL_SVG}</span>
-                  </button>
-                </div>
-              </div>
-              ${txType !== 'transfer' ? `
-              <div class="field">
-                <label>Category</label>
-                <select class="select" id="txCategory">${cats.map(c => `<option value="${c.id}" ${(existing?.categoryId||expCat)===c.id?'selected':''}>${c.icon} ${c.name}</option>`).join('')}</select>
-              </div>` : `
-              <div class="field">
-                <label>Budget Category</label>
-                <select class="select" id="txCategory">
-                  <option value="">None</option>
-                  ${cats.map(c => `<option value="${c.id}" ${existing?.categoryId===c.id?'selected':''}>${c.icon} ${c.name}</option>`).join('')}
-                </select>
-              </div>`}
-              ${txType === 'transfer' ? `
-              <div class="field-row">
-                <div class="field">
-                  <label>From Account</label>
-                  <select class="select" id="txAccount">${renderAccountOptions(existing?.accountId || defaultAcc)}</select>
-                </div>
-                <div class="field">
-                  <label>To Account</label>
-                  <select class="select" id="txToAccount">${renderAccountOptions(existing?.toAccountId || defaultTo)}</select>
-                </div>
-              </div>` : `
-              <div class="field">
-                <label>Account</label>
-                <select class="select" id="txAccount">${renderAccountOptions(existing?.accountId || defaultAcc)}</select>
-              </div>`}
-              <div class="field-row">
-                <div class="field">
-                  <label>Label (optional)</label>
-                  <input class="input" id="txLabel" value="${existing?.label || ''}" />
-                </div>
-                <div class="field">
-                  <label>Notes (optional)</label>
-                  <input class="input" id="txNotes" value="${existing?.notes || ''}" />
-                </div>
-              </div>
-              <div style="display:flex;gap:8px;margin-top:12px;">
-                ${existing ? `<button type="button" class="btn btn-danger" id="deleteTxBtn">Delete</button>` : ''}
-                <button type="button" class="btn btn-primary btn-block" id="saveTxBtn">${existing ? 'Save Changes' : 'Add Transaction'}</button>
-              </div>
-            </div>
-          </div>`;
-
-        document.getElementById('closeTxModal').onclick = closeModal;
-        document.getElementById('txOverlay').onclick = e => { if (e.target.id === 'txOverlay') closeModal(); };
-        document.querySelectorAll('[data-tx-type]').forEach(b => b.onclick = () => { txType = b.dataset.txType; renderForm(); });
-        document.getElementById('openCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('txAmount').value, val => { document.getElementById('txAmount').value = val; });
-        document.getElementById('openCalBtn').onclick = () => openCalendarPicker(selectedDate, iso => { selectedDate = iso; document.getElementById('txDateText').textContent = formatDisplayDate(iso); });
-
-        /* Bluecoins-style Payee Auto-Fill */
-        const payeeInp = document.getElementById('txPayee');
-        const sugBox = document.getElementById('payeeSuggest');
-        payeeInp.oninput = () => {
-          const val = payeeInp.value.trim().toLowerCase();
-          if (!val || existing) { sugBox.innerHTML = ''; return; }
-          const seen = new Set();
-          const matches = [...state.transactions].reverse().filter(t => {
-            const p = (t.payee || '').trim();
-            if (!p || !p.toLowerCase().includes(val) || seen.has(p.toLowerCase())) return false;
-            seen.add(p.toLowerCase());
-            return true;
-          }).slice(0, 5);
-          if (!matches.length) { sugBox.innerHTML = ''; return; }
-          sugBox.innerHTML = `<div class="suggest-box">${matches.map(m => `<div class="suggest-item" data-pick="${m.id}"><span>${m.payee}</span><span class="text-muted">${money(m.amount)}</span></div>`).join('')}</div>`;
-          sugBox.querySelectorAll('[data-pick]').forEach(item => {
-            item.onclick = () => {
-              const m = state.transactions.find(x => x.id === item.dataset.pick);
-              if (!m) return;
-              txType = m.type;
-              renderForm();
-              document.getElementById('txPayee').value = m.payee;
-              document.getElementById('txAmount').value = m.amount;
-              if (document.getElementById('txCategory') && m.categoryId) document.getElementById('txCategory').value = m.categoryId;
-              if (document.getElementById('txAccount') && m.accountId) document.getElementById('txAccount').value = m.accountId;
-              if (document.getElementById('txToAccount') && m.toAccountId) document.getElementById('txToAccount').value = m.toAccountId;
-              document.getElementById('txLabel').value = m.label || '';
-              document.getElementById('txNotes').value = m.notes || '';
-            };
-          });
-        };
-
-        document.getElementById('deleteTxBtn')?.addEventListener('click', () => {
-          state.transactions = state.transactions.filter(t => t.id !== editId);
-          saveState(); closeModal(); render();
-        });
-
-        document.getElementById('saveTxBtn').onclick = () => {
-          const amount = parseFloat(document.getElementById('txAmount').value);
-          if (isNaN(amount) || amount <= 0) return;
-          const payload = {
-            id: existing ? existing.id : uid('tx'),
-            type: txType,
-            date: selectedDate,
-            amount,
-            payee: document.getElementById('txPayee').value.trim(),
-            categoryId: document.getElementById('txCategory')?.value || '',
-            accountId: document.getElementById('txAccount').value,
-            toAccountId: txType === 'transfer' ? document.getElementById('txToAccount').value : '',
-            label: document.getElementById('txLabel').value.trim(),
-            notes: document.getElementById('txNotes').value.trim()
-          };
-          if (existing) {
-            const idx = state.transactions.findIndex(t => t.id === existing.id);
-            state.transactions[idx] = payload;
-          } else {
-            state.transactions.push(payload);
-          }
-          saveState(); closeModal(); render();
-        };
+    function openCalculatorPicker(initialVal, onApply) {
+      let expr = String(initialVal ?? '').replace(/[^0-9+\-*/.%()]/g, '');
+      const evalExpr = raw => {
+        try {
+          if (!raw) return 0;
+          const pctFixed = raw.replace(/(\d+(?:\.\d+)?)\s*([+\-])\s*(\d+(?:\.\d+)?)%/g, '($1$2($1*$3/100))')
+                              .replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+          const res = Function(`"use strict"; return (${pctFixed});`)();
+          return Number.isFinite(res) ? Math.round(res * 100) / 100 : 0;
+        } catch {
+          return 0;
+        }
       };
-      renderForm();
-    }
-
-    /* Calculator Popup with Discount/Markup Percentage Math */
-    function safeEval(expr) {
-      let clean = (expr || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/[^0-9+\-*/.%()]/g, '');
-      clean = clean.replace(/(\d+(?:\.\d+)?)([+\-])(\d+(?:\.\d+)?)%/g, '($1$2($1*$3/100))');
-      clean = clean.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
-      try {
-        const res = Function(`"use strict"; return (${clean || 0});`)();
-        return Number.isFinite(res) ? res : 0;
-      } catch {
-        return 0;
-      }
-    }
-
-    function openCalculatorPicker(initialVal, onDone) {
-      let expr = initialVal ? String(initialVal) : '';
       const renderCalc = () => {
-        const val = expr ? safeEval(expr) : 0;
+        const res = evalExpr(expr);
         document.getElementById('subModalRoot').innerHTML = `
-          <div class="overlay center" id="calcOverlay">
+          <div class="overlay center" id="calcOverlay" style="z-index:120;">
             <div class="modal" style="max-width:340px;">
-              <div class="modal-head"><div class="modal-title">CALCULATOR</div><button class="icon-btn" id="closeCalc">✕</button></div>
+              <div class="modal-head"><div class="modal-title">Calculator</div><button class="icon-btn" id="closeCalc">✕</button></div>
               <div class="calc-screen">
                 <div class="calc-expr">${expr || '0'}</div>
-                <div class="calc-res">= ${money(val)}</div>
+                <div class="calc-res">= ${res}</div>
               </div>
               <div class="calc-grid">
-                <button class="calc-key clr" data-k="C">C</button>
-                <button class="calc-key" data-k="BS">⌫</button>
-                <button class="calc-key op" data-k="÷">÷</button>
-                <button class="calc-key op" data-k="×">×</button>
-                <button class="calc-key" data-k="7">7</button>
-                <button class="calc-key" data-k="8">8</button>
-                <button class="calc-key" data-k="9">9</button>
-                <button class="calc-key op" data-k="-">−</button>
-                <button class="calc-key" data-k="4">4</button>
-                <button class="calc-key" data-k="5">5</button>
-                <button class="calc-key" data-k="6">6</button>
-                <button class="calc-key op" data-k="+">+</button>
-                <button class="calc-key" data-k="1">1</button>
-                <button class="calc-key" data-k="2">2</button>
-                <button class="calc-key" data-k="3">3</button>
-                <button class="calc-key eq" data-k="=">=</button>
-                <button class="calc-key" data-k="0">0</button>
-                <button class="calc-key" data-k=".">.</button>
-                <button class="calc-key op" data-k="%">%</button>
-                <button class="calc-key done" data-k="DONE">Done</button>
+                <button type="button" class="calc-key clr" data-k="C">C</button>
+                <button type="button" class="calc-key op" data-k="BS">⌫</button>
+                <button type="button" class="calc-key op" data-k="%">%</button>
+                <button type="button" class="calc-key op" data-k="/">÷</button>
+                <button type="button" class="calc-key" data-k="7">7</button>
+                <button type="button" class="calc-key" data-k="8">8</button>
+                <button type="button" class="calc-key" data-k="9">9</button>
+                <button type="button" class="calc-key op" data-k="*">×</button>
+                <button type="button" class="calc-key" data-k="4">4</button>
+                <button type="button" class="calc-key" data-k="5">5</button>
+                <button type="button" class="calc-key" data-k="6">6</button>
+                <button type="button" class="calc-key op" data-k="-">−</button>
+                <button type="button" class="calc-key" data-k="1">1</button>
+                <button type="button" class="calc-key" data-k="2">2</button>
+                <button type="button" class="calc-key" data-k="3">3</button>
+                <button type="button" class="calc-key op" data-k="+">+</button>
+                <button type="button" class="calc-key" data-k="0">0</button>
+                <button type="button" class="calc-key" data-k=".">.</button>
+                <button type="button" class="calc-key eq" data-k="=">=</button>
+                <button type="button" class="calc-key done" data-k="OK">Done</button>
               </div>
             </div>
           </div>`;
         document.getElementById('closeCalc').onclick = closeSubModal;
         document.getElementById('calcOverlay').onclick = e => { if (e.target.id === 'calcOverlay') closeSubModal(); };
-        document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-          const k = b.dataset.k;
-          if (k === 'C') expr = '';
-          else if (k === 'BS') expr = expr.slice(0, -1);
-          else if (k === '=') expr = String(Math.round(safeEval(expr) * 100) / 100);
-          else if (k === 'DONE') { onDone(Math.round(safeEval(expr) * 100) / 100); closeSubModal(); return; }
-          else expr += k;
-          renderCalc();
+        document.querySelectorAll('#calcOverlay [data-k]').forEach(btn => {
+          btn.onclick = () => {
+            const k = btn.dataset.k;
+            if (k === 'C') expr = '';
+            else if (k === 'BS') expr = expr.slice(0, -1);
+            else if (k === '=') expr = String(evalExpr(expr));
+            else if (k === 'OK') { onApply(evalExpr(expr)); closeSubModal(); return; }
+            else expr += k;
+            renderCalc();
+          };
         });
       };
       renderCalc();
     }
 
-    /* Custom Dark Calendar Popup */
-    function openCalendarPicker(initialIso, onPick) {
-      let [viewY, viewM] = (initialIso || TODAY_ISO).split('-').map(Number);
-      const renderCal = () => {
-        const firstDow = new Date(viewY, viewM - 1, 1).getDay();
-        const days = new Date(viewY, viewM, 0).getDate();
-        const label = new Date(viewY, viewM - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        let cells = '';
-        for (let i = 0; i < firstDow; i++) cells += `<div></div>`;
-        for (let d = 1; d <= days; d++) {
-          const iso = `${viewY}-${String(viewM).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-          cells += `<button type="button" class="cal-day ${iso===TODAY_ISO?'today':''} ${iso===initialIso?'selected':''}" data-pick-date="${iso}">${d}</button>`;
-        }
-        document.getElementById('subModalRoot').innerHTML = `
-          <div class="overlay center" id="calOverlay">
-            <div class="modal" style="max-width:340px;">
+    function openAccountModal(accId = null) {
+      const existing = accId ? getAccount(accId) : null;
+      let accType = existing ? existing.type : 'asset';
+      const renderModal = () => {
+        const subtypes = state.settings.accountSubtypes?.[accType] || DEFAULT_SUBTYPES[accType];
+        const curSub = existing?.subtype || subtypes[0];
+        document.getElementById('modalRoot').innerHTML = `
+          <div class="overlay center" id="accOverlay">
+            <div class="modal" style="max-width:380px;">
               <div class="modal-head">
-                <button class="icon-btn" id="calPrev">‹</button>
-                <div class="modal-title">${label}</div>
-                <button class="icon-btn" id="calNext">›</button>
+                <div class="modal-title">${existing ? 'Edit Account' : 'New Account'}</div>
+                <button class="icon-btn" id="closeAcc">✕</button>
               </div>
-              <div class="cal-grid">
-                ${['S','M','T','W','T','F','S'].map(x => `<div class="cal-dow">${x}</div>`).join('')}
-                ${cells}
+              <div class="field"><label>Name</label><input class="input" id="accName" value="${existing ? existing.name : ''}" /></div>
+              <div class="field">
+                <label>Category</label>
+                <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:0;">
+                  <button type="button" id="accCatAsset" class="${accType==='asset'?'active-income':''}">Assets</button>
+                  <button type="button" id="accCatLiab" class="${accType==='liability'?'active-expense':''}">Liabilities</button>
+                </div>
               </div>
-              <div style="display:flex;gap:8px;margin-top:12px;">
-                <button class="btn btn-sm btn-block" id="calToday">Today</button>
-                <button class="btn btn-sm btn-block" id="calCancel">Cancel</button>
+              <div class="field">
+                <label>Account Type</label>
+                <select class="select" id="accSub">${subtypes.map(s => `<option value="${s}" ${s===curSub?'selected':''}>${s}</option>`).join('')}</select>
               </div>
+              <div class="field">
+                <label>Initial Balance (${state.settings.currency})</label>
+                <div class="input-with-btn">
+                  <input class="input" type="number" step="0.01" id="accBal" value="${existing ? existing.initialBalance : 0}" />
+                  <button type="button" class="inline-ico-btn" id="openAccCalcBtn" title="Calculator">${CALC_SVG}</button>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-block" id="saveAccBtn">Save Account</button>
+              ${existing ? `<button class="btn btn-block" id="toggleCloseAccBtn" style="margin-top:8px;">${existing.closed ? 'Reopen Account' : '✓ Close Account'}</button>` : ''}
             </div>
           </div>`;
-        document.getElementById('calPrev').onclick = () => { viewM--; if (viewM < 1) { viewM = 12; viewY--; } renderCal(); };
-        document.getElementById('calNext').onclick = () => { viewM++; if (viewM > 12) { viewM = 1; viewY++; } renderCal(); };
-        document.getElementById('calToday').onclick = () => { onPick(TODAY_ISO); closeSubModal(); };
-        document.getElementById('calCancel').onclick = closeSubModal;
-        document.getElementById('calOverlay').onclick = e => { if (e.target.id === 'calOverlay') closeSubModal(); };
-        document.querySelectorAll('[data-pick-date]').forEach(b => b.onclick = () => { onPick(b.dataset.pickDate); closeSubModal(); });
-      };
-      renderCal();
-    }
-
-    function openAccountModal(editId = null) {
-      const acc = editId ? getAccount(editId) : null;
-      const subtypes = state.settings.accountSubtypes || DEFAULT_SUBTYPES;
-      let curType = acc?.type === 'liability' ? 'liability' : 'asset';
-      const curList = subtypes[curType] || DEFAULT_SUBTYPES[curType];
-      const curSub = acc?.subtype || curList[0];
-      const renderSubOpts = (type, selected) => {
-        const list = [...(subtypes[type] || DEFAULT_SUBTYPES[type])];
-        if (selected && !list.includes(selected)) list.unshift(selected);
-        return list.map(s => `<option value="${s}" ${s === selected ? 'selected' : ''}>${s}</option>`).join('');
-      };
-
-      document.getElementById('modalRoot').innerHTML = `
-        <div class="overlay center" id="accOverlay">
-          <div class="modal">
-            <div class="modal-head"><div class="modal-title">${acc ? 'Edit' : 'New'} Account</div><button class="icon-btn" id="closeAcc">✕</button></div>
-            <div class="field"><label>Name</label><input class="input" id="accName" value="${acc?.name || ''}" /></div>
-            <div class="field"><label>Category</label>
-              <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:0;">
-                <button type="button" data-acc-cat="asset" class="${curType === 'asset' ? 'active-income' : ''}">Assets</button>
-                <button type="button" data-acc-cat="liability" class="${curType === 'liability' ? 'active-expense' : ''}">Liabilities</button>
-              </div>
-            </div>
-            <div class="field"><label>Account Type</label>
-              <select class="select" id="accSubtype">${renderSubOpts(curType, curSub)}</select>
-            </div>
-            <div class="field">
-              <label>Initial Balance (${state.settings.currency})</label>
-              <div class="input-with-btn">
-                <input class="input" type="number" step="0.01" id="accInit" value="${acc ? acc.initialBalance : 0}" />
-                <button type="button" class="inline-ico-btn" id="openAccCalcBtn" title="Calculator">${CALC_SVG}</button>
-              </div>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
-              <button class="btn btn-primary btn-block" id="saveAccBtn">Save Account</button>
-              ${acc ? `<button class="btn btn-block" id="toggleCloseAccBtn">${acc.closed ? '↻ Reopen Account / Loan' : '✓ Close Loan (Hide from Transfers)'}</button>` : ''}
-            </div>
-          </div>
-        </div>`;
-      document.getElementById('closeAcc').onclick = closeModal;
-      document.getElementById('accOverlay').onclick = e => { if (e.target.id === 'accOverlay') closeModal(); };
-      document.getElementById('openAccCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('accInit').value, val => { document.getElementById('accInit').value = val; });
-      document.querySelectorAll('[data-acc-cat]').forEach(btn => {
-        btn.onclick = () => {
-          curType = btn.dataset.accCat;
-          document.querySelectorAll('[data-acc-cat]').forEach(b => {
-            b.className = b.dataset.accCat === curType
-              ? (curType === 'asset' ? 'active-income' : 'active-expense')
-              : '';
-          });
-          document.getElementById('accSubtype').innerHTML = renderSubOpts(curType, (subtypes[curType] || DEFAULT_SUBTYPES[curType])[0]);
+        document.getElementById('closeAcc').onclick = closeModal;
+        document.getElementById('accOverlay').onclick = e => { if (e.target.id === 'accOverlay') closeModal(); };
+        document.getElementById('accCatAsset').onclick = () => { accType = 'asset'; renderModal(); };
+        document.getElementById('accCatLiab').onclick = () => { accType = 'liability'; renderModal(); };
+        document.getElementById('openAccCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('accBal').value, val => { document.getElementById('accBal').value = val; });
+        document.getElementById('saveAccBtn').onclick = () => {
+          const name = document.getElementById('accName').value.trim();
+          if (!name) return;
+          const payload = {
+            name,
+            type: accType,
+            subtype: document.getElementById('accSub').value,
+            initialBalance: parseFloat(document.getElementById('accBal').value) || 0
+          };
+          if (existing) Object.assign(existing, payload);
+          else state.accounts.push({ id: uid('acc'), ...payload, closed: false });
+          saveState(); closeModal(); render();
         };
-      });
-      document.getElementById('saveAccBtn').onclick = () => {
-        const name = document.getElementById('accName').value.trim();
-        if (!name) return;
-        const type = curType;
-        const subtype = document.getElementById('accSubtype').value;
-        const initialBalance = parseFloat(document.getElementById('accInit').value) || 0;
-        if (acc) { acc.name = name; acc.type = type; acc.subtype = subtype; acc.initialBalance = initialBalance; }
-        else state.accounts.push({ id: uid('acc'), name, type, subtype, initialBalance, closed: false });
-        saveState(); closeModal(); render();
+        document.getElementById('toggleCloseAccBtn')?.addEventListener('click', () => {
+          existing.closed = !existing.closed;
+          saveState(); closeModal(); render();
+        });
       };
-      document.getElementById('toggleCloseAccBtn')?.addEventListener('click', () => {
-        acc.closed = !acc.closed;
-        saveState(); closeModal(); render();
-      });
+      renderModal();
     }
 
-    function openReminderModal(editId = null) {
-      const r = editId ? state.reminders.find(x => x.id === editId) : null;
-      let due = r ? r.dueDate : TODAY_ISO;
+    function openReminderModal(remId = null) {
+      const existing = remId ? state.reminders.find(r => r.id === remId) : null;
+      const expCats = state.categories.filter(c => c.type === 'expense');
       document.getElementById('modalRoot').innerHTML = `
-        <div class="overlay" id="remOverlay">
-          <div class="modal">
-            <div class="modal-head"><div class="modal-title">${r ? 'Edit' : 'New'} Reminder</div><button class="icon-btn" id="closeRem">✕</button></div>
-            <div class="field"><label>Title</label><input class="input" id="remTitle" value="${r?.title || ''}" /></div>
-            <div class="field">
-              <label>Amount (${state.settings.currency})</label>
-              <div class="input-with-btn">
-                <input class="input" type="number" step="0.01" id="remAmt" value="${r ? r.amount : ''}" />
-                <button type="button" class="inline-ico-btn" id="openRemCalcBtn" title="Calculator">${CALC_SVG}</button>
+        <div class="overlay center" id="remOverlay">
+          <div class="modal" style="max-width:380px;">
+            <div class="modal-head">
+              <div class="modal-title">${existing ? 'Edit Reminder' : 'New Reminder'}</div>
+              <button class="icon-btn" id="closeRem">✕</button>
+            </div>
+            <div class="field"><label>Title</label><input class="input" id="remTitle" value="${existing ? existing.title : ''}" /></div>
+            <div class="field-row">
+              <div class="field">
+                <label>Amount (${state.settings.currency})</label>
+                <div class="input-with-btn">
+                  <input class="input" type="number" step="0.01" id="remAmt" value="${existing ? existing.amount : ''}" />
+                  <button type="button" class="inline-ico-btn" id="openRemCalcBtn" title="Calculator">${CALC_SVG}</button>
+                </div>
               </div>
+              <div class="field"><label>Due Date</label><input class="input" type="date" id="remDate" value="${existing ? existing.dueDate : TODAY_ISO}" /></div>
             </div>
-            <div class="field"><label>Due Date</label><button type="button" class="date-btn" id="remDateBtn"><span id="remDateTxt">${formatDisplayDate(due)}</span><span style="display:inline-flex;color:var(--muted)">${CAL_SVG}</span></button></div>
-            <div class="field"><label>Category</label><select class="select" id="remCat">${state.categories.filter(c=>c.type==='expense').map(c=>`<option value="${c.id}" ${r?.categoryId===c.id?'selected':''}>${c.icon} ${c.name}</option>`).join('')}</select></div>
-            <div class="field"><label>Account</label><select class="select" id="remAcc">${renderAccountOptions(r?.accountId)}</select></div>
-            <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0;cursor:pointer;">
-              <input type="checkbox" id="remAutoLog" ${r?.autoLog?'checked':''} />
-              <span>Auto-log on due date</span>
-            </label>
-            <div style="display:flex;gap:8px;margin-top:12px;">
-              ${r ? `<button class="btn btn-danger" id="delRemBtn">Delete</button>` : ''}
-              <button class="btn btn-primary btn-block" id="saveRemBtn">Save Reminder</button>
+            <div class="field-row">
+              <div class="field"><label>Category</label><select class="select" id="remCat">${expCats.map(c => `<option value="${c.id}" ${c.id===existing?.categoryId?'selected':''}>${c.icon} ${c.name}</option>`).join('')}</select></div>
+              <div class="field"><label>Account</label><select class="select" id="remAcc">${renderAccountOptions(existing?.accountId)}</select></div>
             </div>
+            <div class="set-row" style="margin-bottom:12px;">
+              <span style="font-size:13px;font-weight:600;">Auto-log on due date</span>
+              <input type="checkbox" id="remAuto" ${existing?.autoLog ? 'checked' : ''} />
+            </div>
+            <button class="btn btn-primary btn-block" id="saveRemBtn">Save Reminder</button>
+            ${existing ? `<button class="btn btn-danger btn-block" id="delRemBtn" style="margin-top:8px;">Delete Reminder</button>` : ''}
           </div>
         </div>`;
       document.getElementById('closeRem').onclick = closeModal;
       document.getElementById('remOverlay').onclick = e => { if (e.target.id === 'remOverlay') closeModal(); };
       document.getElementById('openRemCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('remAmt').value, val => { document.getElementById('remAmt').value = val; });
-      document.getElementById('remDateBtn').onclick = () => openCalendarPicker(due, iso => { due = iso; document.getElementById('remDateTxt').textContent = formatDisplayDate(iso); });
-      document.getElementById('delRemBtn')?.addEventListener('click', () => { state.reminders = state.reminders.filter(x => x.id !== editId); saveState(); closeModal(); render(); });
       document.getElementById('saveRemBtn').onclick = () => {
         const title = document.getElementById('remTitle').value.trim();
-        const amount = parseFloat(document.getElementById('remAmt').value) || 0;
-        if (!title || amount <= 0) return;
+        if (!title) return;
         const payload = {
-          id: r ? r.id : uid('rem'),
-          title, amount, dueDate: due,
+          title,
+          amount: parseFloat(document.getElementById('remAmt').value) || 0,
+          dueDate: document.getElementById('remDate').value || TODAY_ISO,
           categoryId: document.getElementById('remCat').value,
           accountId: document.getElementById('remAcc').value,
-          autoLog: document.getElementById('remAutoLog').checked,
-          paid: r ? r.paid : false
+          autoLog: document.getElementById('remAuto').checked,
+          paid: existing ? existing.paid : false
         };
-        if (r) Object.assign(r, payload); else state.reminders.push(payload);
-        processAutoLogReminders();
+        if (existing) Object.assign(existing, payload);
+        else state.reminders.push({ id: uid('rem'), ...payload });
+        saveState(); closeModal(); render();
+      };
+      document.getElementById('delRemBtn')?.addEventListener('click', () => {
+        state.reminders = state.reminders.filter(r => r.id !== existing.id);
+        saveState(); closeModal(); render();
+      });
+    }
+
+    function openTransactionModal(txId = null) {
+      const existing = txId ? state.transactions.find(t => t.id === txId) : null;
+      let txType = existing ? existing.type : 'expense';
+      const renderTxModal = () => {
+        const cats = txType === 'income'
+          ? state.categories.filter(c => c.type === 'income')
+          : state.categories.filter(c => c.type === 'expense');
+        document.getElementById('modalRoot').innerHTML = `
+          <div class="overlay center" id="txOverlay">
+            <div class="modal" style="max-width:420px;">
+              <div class="modal-head">
+                <div class="modal-title">${existing ? 'Edit Transaction' : 'New Transaction'}</div>
+                <button class="icon-btn" id="closeTx">✕</button>
+              </div>
+              <div class="seg">
+                <button type="button" data-tx-t="expense" class="${txType==='expense'?'active-expense':''}">Expense</button>
+                <button type="button" data-tx-t="income" class="${txType==='income'?'active-income':''}">Income</button>
+                <button type="button" data-tx-t="transfer" class="${txType==='transfer'?'active-transfer':''}">Transfer</button>
+              </div>
+              <div class="field"><label>Payee / Description</label><input class="input" id="txPayee" value="${existing ? existing.payee : ''}" /></div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Amount (${state.settings.currency})</label>
+                  <div class="input-with-btn">
+                    <input class="input" type="number" step="0.01" id="txAmt" value="${existing ? existing.amount : ''}" />
+                    <button type="button" class="inline-ico-btn" id="openTxCalcBtn" title="Calculator">${CALC_SVG}</button>
+                  </div>
+                </div>
+                <div class="field"><label>Date</label><input class="input" type="date" id="txDate" value="${existing ? existing.date : TODAY_ISO}" /></div>
+              </div>
+              <div class="field">
+                <label>${txType === 'transfer' ? 'Budget Category' : 'Category'}</label>
+                <select class="select" id="txCat">
+                  ${txType === 'transfer' ? `<option value="">None</option>` : ''}
+                  ${cats.map(c => `<option value="${c.id}" ${c.id===existing?.categoryId?'selected':''}>${c.icon} ${c.name}</option>`).join('')}
+                </select>
+              </div>
+              ${txType === 'transfer' ? `
+                <div class="field-row">
+                  <div class="field"><label>From Account</label><select class="select" id="txAcc">${renderAccountOptions(existing?.accountId)}</select></div>
+                  <div class="field"><label>To Account</label><select class="select" id="txToAcc">${renderAccountOptions(existing?.toAccountId)}</select></div>
+                </div>
+              ` : `
+                <div class="field"><label>Account</label><select class="select" id="txAcc">${renderAccountOptions(existing?.accountId)}</select></div>
+              `}
+              <div class="field-row">
+                <div class="field"><label>Label</label><input class="input" id="txLabel" value="${existing ? (existing.label || '') : ''}" /></div>
+                <div class="field"><label>Notes</label><input class="input" id="txNotes" value="${existing ? (existing.notes || '') : ''}" /></div>
+              </div>
+              <button class="btn btn-primary btn-block" id="saveTxBtn">Save Transaction</button>
+              ${existing ? `<button class="btn btn-danger btn-block" id="delTxBtn" style="margin-top:8px;">Delete Transaction</button>` : ''}
+            </div>
+          </div>`;
+        document.getElementById('closeTx').onclick = closeModal;
+        document.getElementById('txOverlay').onclick = e => { if (e.target.id === 'txOverlay') closeModal(); };
+        document.querySelectorAll('[data-tx-t]').forEach(b => b.onclick = () => { txType = b.dataset.txT; renderTxModal(); });
+        document.getElementById('openTxCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('txAmt').value, val => { document.getElementById('txAmt').value = val; });
+        document.getElementById('saveTxBtn').onclick = () => {
+          const amount = parseFloat(document.getElementById('txAmt').value) || 0;
+          if (amount <= 0) return;
+          const payload = {
+            type: txType,
+            date: document.getElementById('txDate').value || TODAY_ISO,
+            amount,
+            payee: document.getElementById('txPayee').value.trim(),
+            categoryId: document.getElementById('txCat').value || '',
+            accountId: document.getElementById('txAcc').value || '',
+            toAccountId: txType === 'transfer' ? (document.getElementById('txToAcc')?.value || '') : '',
+            label: document.getElementById('txLabel').value.trim(),
+            notes: document.getElementById('txNotes').value.trim()
+          };
+          if (existing) Object.assign(existing, payload);
+          else state.transactions.push({ id: uid('tx'), ...payload });
+          saveState(); closeModal(); render();
+        };
+        document.getElementById('delTxBtn')?.addEventListener('click', () => {
+          state.transactions = state.transactions.filter(t => t.id !== existing.id);
+          saveState(); closeModal(); render();
+        });
+      };
+      renderTxModal();
+    }
+
+    /* Long-press (hold) helper & delete confirmation modals */
+    function attachLongPress(el, onHold, onTap) {
+      let timer = null;
+      let held = false;
+      let moved = false;
+      let startX = 0, startY = 0;
+
+      const cancel = () => {
+        if (timer) { clearTimeout(timer); timer = null; }
+        el.classList.remove('holding');
+      };
+
+      el.addEventListener('pointerdown', e => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        held = false;
+        moved = false;
+        startX = e.clientX;
+        startY = e.clientY;
+        cancel();
+        el.classList.add('holding');
+        timer = setTimeout(() => {
+          held = true;
+          timer = null;
+          el.classList.remove('holding');
+          if (navigator.vibrate) navigator.vibrate(25);
+          onHold();
+        }, 550);
+      });
+
+      el.addEventListener('pointermove', e => {
+        if (!timer) return;
+        if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+          moved = true;
+          cancel();
+        }
+      });
+
+      el.addEventListener('pointerup', () => cancel());
+      el.addEventListener('pointercancel', () => cancel());
+      el.addEventListener('contextmenu', e => e.preventDefault());
+
+      el.onclick = e => {
+        if (held || moved) {
+          held = false;
+          moved = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        onTap(e);
+      };
+    }
+
+    function confirmDeleteCategory(catId) {
+      const cat = getCategory(catId);
+      if (!cat) return;
+      document.getElementById('modalRoot').innerHTML = `
+        <div class="overlay center" id="delCatOverlay">
+          <div class="modal" style="max-width:340px;">
+            <div class="modal-title" style="margin-bottom:8px;">Delete Category?</div>
+            <div class="card-sub" style="margin-bottom:14px;">Delete <strong>${cat.icon} ${cat.name}</strong> and its monthly budget?</div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-block" id="delCatCancel">Cancel</button>
+              <button class="btn btn-danger btn-block" id="delCatOk">Delete</button>
+            </div>
+          </div>
+        </div>`;
+      document.getElementById('delCatCancel').onclick = closeModal;
+      document.getElementById('delCatOverlay').onclick = e => { if (e.target.id === 'delCatOverlay') closeModal(); };
+      document.getElementById('delCatOk').onclick = () => {
+        state.categories = state.categories.filter(c => c.id !== catId);
+        delete state.budgets[catId];
+        state.transactions.forEach(t => { if (t.categoryId === catId) t.categoryId = ''; });
+        state.reminders.forEach(r => { if (r.categoryId === catId) r.categoryId = ''; });
+        saveState(); closeModal(); render();
+      };
+    }
+
+    function confirmDeleteTransaction(txId) {
+      const tx = state.transactions.find(t => t.id === txId);
+      if (!tx) return;
+      document.getElementById('modalRoot').innerHTML = `
+        <div class="overlay center" id="delTxOverlay">
+          <div class="modal" style="max-width:340px;">
+            <div class="modal-title" style="margin-bottom:8px;">Delete Transaction?</div>
+            <div class="card-sub" style="margin-bottom:14px;">Delete <strong>${tx.payee || (tx.type === 'transfer' ? 'Transfer' : 'Untitled')}</strong> (${money(tx.amount)})?</div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-block" id="delTxCancel">Cancel</button>
+              <button class="btn btn-danger btn-block" id="delTxOk">Delete</button>
+            </div>
+          </div>
+        </div>`;
+      document.getElementById('delTxCancel').onclick = closeModal;
+      document.getElementById('delTxOverlay').onclick = e => { if (e.target.id === 'delTxOverlay') closeModal(); };
+      document.getElementById('delTxOk').onclick = () => {
+        state.transactions = state.transactions.filter(t => t.id !== txId);
         saveState(); closeModal(); render();
       };
     }
