@@ -181,6 +181,7 @@
     .input:focus, .select:focus, .textarea:focus { border-color: var(--blue); }
     .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; position: relative; }
     .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
     .pill {
       padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
@@ -788,7 +789,7 @@
         return `
           <section class="card" data-widget-id="netEarnings">
             <div class="card-head">
-              <div class="card-head-left">${handle}<div><div class="card-title">Net Earnings</div><div class="card-sub">3-month income vs. expense</div></div></div>
+              <div class="card-head-left">${handle}<div class="card-title">Net Earnings</div></div>
               <button class="link-btn" data-open-ne>Details →</button>
             </div>
             ${chartSvg}
@@ -834,7 +835,7 @@
         return `
           <section class="card" data-widget-id="netWorthChart">
             <div class="card-head">
-              <div class="card-head-left">${handle}<div><div class="card-title">Net Worth Trend</div><div class="card-sub">6-month history</div></div></div>
+              <div class="card-head-left">${handle}<div class="card-title">Net Worth Trend</div></div>
               <div style="display:flex;gap:8px;font-size:10px;color:var(--muted);">
                 <span><i class="dot" style="background:var(--blue);margin-right:3px"></i>NW</span>
                 <span><i class="dot" style="background:var(--green);margin-right:3px"></i>Assets</span>
@@ -867,10 +868,10 @@
           return seg;
         }).join('');
         return `
-          <section class="card" data-widget-id="budgetPie">
+          <section class="card" data-widget-id="budgetPie" data-open-budget-report style="cursor:pointer;">
             <div class="card-head">
-              <div class="card-head-left">${handle}<div><div class="card-title">Budget Summary</div><div class="card-sub">${formatMonth(state.selectedYM)} spending breakdown</div></div></div>
-              <button class="link-btn" data-goto="budgets">Budgets →</button>
+              <div class="card-head-left">${handle}<div class="card-title">Budget Summary</div></div>
+              <button class="link-btn" data-open-budget-report>Report →</button>
             </div>
             ${entries.length ? `
             <div class="pie-wrap">
@@ -904,7 +905,7 @@
         return `
           <section class="card" data-widget-id="dailyBar">
             <div class="card-head">
-              <div class="card-head-left">${handle}<div><div class="card-title">Daily Summary</div><div class="card-sub">Last 7 days expenses</div></div></div>
+              <div class="card-head-left">${handle}<div class="card-title">Daily Summary</div></div>
             </div>
             <div class="bar-chart">
               ${daily.map(d => `<div class="bar-col"><div class="bar-fill" style="height:${Math.round((d.sum/maxD)*100)}%" title="${money(d.sum)}"></div><span class="bar-lbl">${d.day}</span></div>`).join('')}
@@ -914,14 +915,15 @@
       if (id === 'budgetVsActual') {
         const rows = state.categories.filter(c => c.type === 'expense' && state.budgets[c.id]);
         return `
-          <section class="card" data-widget-id="budgetVsActual">
+          <section class="card" data-widget-id="budgetVsActual" data-goto="budgets" style="cursor:pointer;">
             <div class="card-head">
-              <div class="card-head-left">${handle}<div><div class="card-title">Budget vs. Actual</div><div class="card-sub">${formatMonth(state.selectedYM)} progress</div></div></div>
+              <div class="card-head-left">${handle}<div class="card-title">Budget vs. Actual</div></div>
               <button class="link-btn" data-goto="budgets">Manage →</button>
             </div>
             <div class="prog-list">
               ${rows.length ? rows.map(c => {
-                const spent = monthTx.filter(t => t.type==='expense' && t.categoryId===c.id).reduce((s,t)=>s+Number(t.amount),0);
+                // Include expenses AND transfers tagged with this budget category
+                const spent = monthTx.filter(t => (t.type==='expense' || t.type==='transfer') && t.categoryId===c.id).reduce((s,t)=>s+Number(t.amount),0);
                 const bud = Number(state.budgets[c.id]) || 1;
                 const pct = Math.min(100, Math.round((spent/bud)*100));
                 const over = spent > bud;
@@ -934,7 +936,7 @@
       return `
         <section class="card" data-widget-id="recentTx">
           <div class="card-head">
-            <div class="card-head-left">${handle}<div><div class="card-title">Recent Transactions</div><div class="card-sub">Latest activity</div></div></div>
+            <div class="card-head-left">${handle}<div class="card-title">Recent Transactions</div></div>
             <button class="link-btn" data-goto="transactions">View all →</button>
           </div>
           ${recent.length ? recent.map(renderTxRow).join('') : `<div class="empty">No transactions this month</div>`}
@@ -997,7 +999,8 @@
     }
 
     function renderBudgets() {
-      const monthTx = state.transactions.filter(t => t.date.startsWith(state.selectedYM) && t.type === 'expense');
+      // Include expenses AND transfers tagged with a budget category
+      const monthTx = state.transactions.filter(t => t.date.startsWith(state.selectedYM) && (t.type === 'expense' || (t.type === 'transfer' && t.categoryId)));
       const expCats = state.categories.filter(c => c.type === 'expense');
       return `
         <section class="card">
@@ -1073,17 +1076,32 @@
           </div>
           <span class="${cls}" style="font-weight:700">${money(computeAccountBalance(a.id))}</span>
         </div>`;
+      const renderGroupedAccounts = (list, cls, emptyText) => {
+        if (!list.length) return `<div class="empty">${emptyText}</div>`;
+        const groups = {};
+        for (const a of list) {
+          const st = inferSubtype(a);
+          (groups[st] = groups[st] || []).push(a);
+        }
+        return Object.entries(groups).map(([st, items]) => `
+          <div class="tx-group-head" style="margin-top:10px;margin-bottom:6px;">
+            <span>${st}</span>
+            <span class="${cls}">${money(items.reduce((s, a) => s + computeAccountBalance(a.id), 0))}</span>
+          </div>
+          ${items.map(a => accRow(a, cls)).join('')}
+        `).join('');
+      };
       return `
         <section class="card">
           <div class="card-head">
             <div><div class="card-title">Assets</div><div class="card-sub">Cash, banks & e-wallets</div></div>
             <button class="btn btn-sm btn-primary" id="addAccountBtn">+ Account</button>
           </div>
-          ${activeAssets.map(a => accRow(a, 'text-green')).join('') || `<div class="empty">No active assets</div>`}
+          ${renderGroupedAccounts(activeAssets, 'text-green', 'No active assets')}
         </section>
         <section class="card">
           <div class="card-head"><div><div class="card-title">Liabilities & Loans</div><div class="card-sub">Credit cards & loans</div></div></div>
-          ${activeLiabs.map(a => accRow(a, 'text-red')).join('') || `<div class="empty">No active liabilities</div>`}
+          ${renderGroupedAccounts(activeLiabs, 'text-red', 'No active liabilities')}
         </section>
         ${closedAccs.length ? `
         <section class="card">
@@ -1374,10 +1392,187 @@
       renderView();
     }
 
+    /* Budget Report Full-Screen View */
+    function buildSolidPieSVG(items, total, size = 210) {
+      if (!items.length || total <= 0) {
+        return `<div class="empty">No transactions for selected filters</div>`;
+      }
+      const cx = size / 2, cy = size / 2, r = size * 0.44;
+      let angle = -Math.PI / 2;
+      const slices = items.map(item => {
+        const frac = item.amount / total;
+        const pct = Math.round(frac * 100);
+        const start = angle;
+        const end = angle + frac * Math.PI * 2;
+        angle = end;
+        const mid = (start + end) / 2;
+        const lx = cx + Math.cos(mid) * (r * 0.62);
+        const ly = cy + Math.sin(mid) * (r * 0.62);
+        const label = pct >= 3 ? `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">${pct}%</text>` : '';
+        if (frac >= 0.999) {
+          return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${item.color}" />${label}`;
+        }
+        const x1 = cx + Math.cos(start) * r, y1 = cy + Math.sin(start) * r;
+        const x2 = cx + Math.cos(end) * r, y2 = cy + Math.sin(end) * r;
+        const largeArc = frac > 0.5 ? 1 : 0;
+        const d = `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+        return `<path d="${d}" fill="${item.color}" />${label}`;
+      }).join('');
+      return `<svg viewBox="0 0 ${size} ${size}" style="width:100%;max-width:${size}px;height:auto;display:block;flex-shrink:0;">${slices}</svg>`;
+    }
+
+    function openBudgetReportView() {
+      let viewTab = 'chart';
+      let txType = 'expense';
+      let dateRange = 'month';
+      let chartType = 'category';
+      const fallbackColors = ['#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#14b8a6', '#8b5cf6', '#eab308'];
+
+      const buildData = () => {
+        let filtered = state.transactions.filter(t => t.type === txType);
+        if (dateRange === 'month') {
+          filtered = filtered.filter(t => t.date.startsWith(state.selectedYM));
+        } else if (dateRange === '3m') {
+          const allow = new Set([0, -1, -2].map(d => shiftYM(state.selectedYM, d)));
+          filtered = filtered.filter(t => allow.has(t.date.slice(0, 7)));
+        } else if (dateRange === '6m') {
+          const allow = new Set([0, -1, -2, -3, -4, -5].map(d => shiftYM(state.selectedYM, d)));
+          filtered = filtered.filter(t => allow.has(t.date.slice(0, 7)));
+        }
+        const map = {};
+        filtered.forEach(t => {
+          const key = chartType === 'category' ? (t.categoryId || 'uncat') : (t.accountId || 'noacc');
+          map[key] = (map[key] || 0) + Number(t.amount || 0);
+        });
+        const items = Object.entries(map)
+          .sort((a, b) => b[1] - a[1])
+          .map(([key, amount], idx) => {
+            if (chartType === 'category') {
+              const cat = getCategory(key);
+              return { name: cat ? cat.name : 'Others', color: cat?.color || fallbackColors[idx % fallbackColors.length], amount };
+            }
+            const acc = getAccount(key);
+            return { name: acc ? acc.name : 'Other', color: fallbackColors[idx % fallbackColors.length], amount };
+          });
+        const total = items.reduce((s, x) => s + x.amount, 0);
+        return { items, total };
+      };
+
+      const renderView = () => {
+        const { items, total } = buildData();
+        const bodyHtml = viewTab === 'chart' ? `
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;">
+              ${buildSolidPieSVG(items, total, 200)}
+              ${items.length ? `
+              <div class="pie-legend" style="min-width:120px;">
+                ${items.slice(0, 10).map(item => `
+                  <div class="legend-row">
+                    <div class="legend-left">
+                      <span class="dot" style="background:${item.color};margin:0"></span>
+                      <span class="legend-name">${item.name}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>` : ''}
+            </div>
+          </div>
+          <div class="card" style="margin-top:14px;">
+            <div class="field">
+              <label>Transaction Type</label>
+              <select class="select" id="brTxType">
+                <option value="expense" ${txType === 'expense' ? 'selected' : ''}>Expense</option>
+                <option value="income" ${txType === 'income' ? 'selected' : ''}>Income</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Date Range</label>
+              <select class="select" id="brDateRange">
+                <option value="month" ${dateRange === 'month' ? 'selected' : ''}>This Month</option>
+                <option value="3m" ${dateRange === '3m' ? 'selected' : ''}>Last 3 Months</option>
+                <option value="6m" ${dateRange === '6m' ? 'selected' : ''}>Last 6 Months</option>
+                <option value="all" ${dateRange === 'all' ? 'selected' : ''}>All Time</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label>Chart Type</label>
+              <select class="select" id="brChartType">
+                <option value="category" ${chartType === 'category' ? 'selected' : ''}>By Category</option>
+                <option value="account" ${chartType === 'account' ? 'selected' : ''}>By Account</option>
+              </select>
+            </div>
+          </div>
+        ` : `
+          <div class="card">
+            <div class="ne-list-row ne-list-head" style="grid-template-columns:1.6fr 1fr 0.7fr;">
+              <div>${chartType === 'category' ? 'Category' : 'Account'}</div>
+              <div class="ne-list-val">Amount</div>
+              <div class="ne-list-val">%</div>
+            </div>
+            ${items.length ? items.map(item => `
+              <div class="ne-list-row" style="grid-template-columns:1.6fr 1fr 0.7fr;">
+                <div style="display:flex;align-items:center;gap:8px;font-weight:600;">
+                  <span class="dot" style="background:${item.color};margin:0"></span>
+                  <span>${item.name}</span>
+                </div>
+                <div class="ne-list-val ${txType === 'income' ? 'text-green' : 'text-red'}">${txType === 'expense' ? '-' : ''}${money(item.amount)}</div>
+                <div class="ne-list-val text-muted">${total ? Math.round((item.amount / total) * 100) : 0}%</div>
+              </div>
+            `).join('') : `<div class="empty">No transactions</div>`}
+            ${items.length ? `
+              <div class="ne-list-row" style="grid-template-columns:1.6fr 1fr 0.7fr;border-bottom:none;font-weight:800;">
+                <div>Total</div>
+                <div class="ne-list-val ${txType === 'income' ? 'text-green' : 'text-red'}">${txType === 'expense' ? '-' : ''}${money(total)}</div>
+                <div class="ne-list-val">100%</div>
+              </div>` : ''}
+          </div>
+        `;
+
+        document.getElementById('modalRoot').innerHTML = `
+          <div class="ne-overlay" id="brOverlay">
+            <div class="ne-topbar">
+              <div class="ne-topbar-left">
+                <button class="icon-btn" id="closeBrView" title="Back">←</button>
+                <div style="font-size:17px;font-weight:700">Budget Report</div>
+              </div>
+              <span class="badge">${formatMonth(state.selectedYM)}</span>
+            </div>
+            <div class="ne-body">${bodyHtml}</div>
+            <div class="ne-bottom-tabs">
+              <button type="button" class="ne-tab-btn ${viewTab === 'chart' ? 'active' : ''}" id="brTabChart">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="10" width="4" height="10" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="16" y="12" width="4" height="8" rx="1"/></svg>
+                <span>Chart</span>
+              </button>
+              <button type="button" class="ne-tab-btn ${viewTab === 'table' ? 'active' : ''}" id="brTabTable">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+                <span>Table</span>
+              </button>
+            </div>
+          </div>`;
+
+        document.getElementById('closeBrView').onclick = closeModal;
+        document.getElementById('brTabChart').onclick = () => { viewTab = 'chart'; renderView(); };
+        document.getElementById('brTabTable').onclick = () => { viewTab = 'table'; renderView(); };
+        document.getElementById('brTxType')?.addEventListener('change', e => { txType = e.target.value; renderView(); });
+        document.getElementById('brDateRange')?.addEventListener('change', e => { dateRange = e.target.value; renderView(); });
+        document.getElementById('brChartType')?.addEventListener('change', e => { chartType = e.target.value; renderView(); });
+      };
+
+      renderView();
+    }
+
     /* Event Binders */
     function bindDashboardEvents() {
-      document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { state.tab = b.dataset.goto; saveState(); render(); });
+      document.querySelectorAll('[data-goto]').forEach(b => b.onclick = e => {
+        if (e.target.closest('[data-drag-handle]')) return;
+        state.tab = b.dataset.goto; saveState(); render();
+      });
       document.querySelectorAll('[data-open-ne]').forEach(b => b.onclick = () => openNetEarningsView());
+      document.querySelectorAll('[data-open-budget-report]').forEach(b => b.onclick = e => {
+        if (e.target.closest('[data-drag-handle]')) return;
+        e.stopPropagation();
+        openBudgetReportView();
+      });
       document.querySelectorAll('[data-edit-tx]').forEach(el => el.onclick = () => openTransactionModal(el.dataset.editTx));
       attachPointerSort(document.getElementById('dashboardDragList'), '[data-widget-id]', order => {
         const hidden = state.settings.dashboardOrder.filter(id => !order.includes(id));
@@ -1438,7 +1633,7 @@
       const expCat = state.categories.find(c => c.type === 'expense')?.id || '';
 
       const renderForm = () => {
-        const cats = state.categories.filter(c => c.type === txType);
+        const cats = state.categories.filter(c => c.type === (txType === 'transfer' ? 'expense' : txType));
         document.getElementById('modalRoot').innerHTML = `
           <div class="overlay" id="txOverlay">
             <div class="modal">
@@ -1456,41 +1651,58 @@
                 <input class="input" id="txPayee" autocomplete="off" placeholder="e.g. Jollibee, Salary..." value="${existing?.payee || ''}" />
                 <div id="payeeSuggest"></div>
               </div>
-              <div class="field">
-                <label>Amount (${state.settings.currency})</label>
-                <div class="input-with-btn">
-                  <input class="input" type="number" step="0.01" id="txAmount" placeholder="0.00" value="${existing ? existing.amount : ''}" />
-                  <button type="button" class="inline-ico-btn" id="openCalcBtn" title="Calculator">🧮</button>
+              <div class="field-row">
+                <div class="field">
+                  <label>Amount (${state.settings.currency})</label>
+                  <div class="input-with-btn">
+                    <input class="input" type="number" step="0.01" id="txAmount" placeholder="0.00" value="${existing ? existing.amount : ''}" />
+                    <button type="button" class="inline-ico-btn" id="openCalcBtn" title="Calculator">🧮</button>
+                  </div>
                 </div>
-              </div>
-              <div class="field">
-                <label>Date</label>
-                <button type="button" class="date-btn" id="openCalBtn">
-                  <span id="txDateText">${formatDisplayDate(selectedDate)}</span>
-                  <span>📅</span>
-                </button>
+                <div class="field">
+                  <label>Date</label>
+                  <button type="button" class="date-btn" id="openCalBtn">
+                    <span id="txDateText">${formatDisplayDate(selectedDate)}</span>
+                    <span>📅</span>
+                  </button>
+                </div>
               </div>
               ${txType !== 'transfer' ? `
               <div class="field">
                 <label>Category</label>
                 <select class="select" id="txCategory">${cats.map(c => `<option value="${c.id}" ${(existing?.categoryId||expCat)===c.id?'selected':''}>${c.icon} ${c.name}</option>`).join('')}</select>
-              </div>` : ''}
+              </div>` : `
               <div class="field">
-                <label>${txType==='transfer' ? 'From Account' : 'Account'}</label>
-                <select class="select" id="txAccount">${renderAccountOptions(existing?.accountId || defaultAcc)}</select>
-              </div>
+                <label>Budget Category</label>
+                <select class="select" id="txCategory">
+                  <option value="">None</option>
+                  ${cats.map(c => `<option value="${c.id}" ${existing?.categoryId===c.id?'selected':''}>${c.icon} ${c.name}</option>`).join('')}
+                </select>
+              </div>`}
               ${txType === 'transfer' ? `
+              <div class="field-row">
+                <div class="field">
+                  <label>From Account</label>
+                  <select class="select" id="txAccount">${renderAccountOptions(existing?.accountId || defaultAcc)}</select>
+                </div>
+                <div class="field">
+                  <label>To Account</label>
+                  <select class="select" id="txToAccount">${renderAccountOptions(existing?.toAccountId || defaultTo)}</select>
+                </div>
+              </div>` : `
               <div class="field">
-                <label>To Account</label>
-                <select class="select" id="txToAccount">${renderAccountOptions(existing?.toAccountId || defaultTo)}</select>
-              </div>` : ''}
-              <div class="field">
-                <label>Label (optional)</label>
-                <input class="input" id="txLabel" placeholder="e.g. Work, Personal" value="${existing?.label || ''}" />
-              </div>
-              <div class="field">
-                <label>Notes (optional)</label>
-                <input class="input" id="txNotes" placeholder="Notes..." value="${existing?.notes || ''}" />
+                <label>Account</label>
+                <select class="select" id="txAccount">${renderAccountOptions(existing?.accountId || defaultAcc)}</select>
+              </div>`}
+              <div class="field-row">
+                <div class="field">
+                  <label>Label (optional)</label>
+                  <input class="input" id="txLabel" placeholder="e.g. Work, Personal" value="${existing?.label || ''}" />
+                </div>
+                <div class="field">
+                  <label>Notes (optional)</label>
+                  <input class="input" id="txNotes" placeholder="Notes..." value="${existing?.notes || ''}" />
+                </div>
               </div>
               <div style="display:flex;gap:8px;margin-top:12px;">
                 ${existing ? `<button type="button" class="btn btn-danger" id="deleteTxBtn">Delete</button>` : ''}
@@ -1551,7 +1763,7 @@
             date: selectedDate,
             amount,
             payee: document.getElementById('txPayee').value.trim(),
-            categoryId: txType !== 'transfer' ? (document.getElementById('txCategory')?.value || '') : '',
+            categoryId: document.getElementById('txCategory')?.value || '',
             accountId: document.getElementById('txAccount').value,
             toAccountId: txType === 'transfer' ? document.getElementById('txToAccount').value : '',
             label: document.getElementById('txLabel').value.trim(),
@@ -1686,7 +1898,7 @@
         (subtypes[type] || subtypes.asset).map(s => `<option value="${s}" ${s === selected ? 'selected' : ''}>${s}</option>`).join('');
 
       document.getElementById('modalRoot').innerHTML = `
-        <div class="overlay" id="accOverlay">
+        <div class="overlay center" id="accOverlay">
           <div class="modal">
             <div class="modal-head"><div class="modal-title">${acc ? 'Edit' : 'New'} Account</div><button class="icon-btn" id="closeAcc">✕</button></div>
             <div class="field"><label>Name</label><input class="input" id="accName" value="${acc?.name || ''}" placeholder="e.g. BPI Savings, Car Loan" /></div>
@@ -1742,7 +1954,7 @@
             <div class="field"><label>Account</label><select class="select" id="remAcc">${renderAccountOptions(r?.accountId)}</select></div>
             <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0;cursor:pointer;">
               <input type="checkbox" id="remAutoLog" ${r?.autoLog?'checked':''} />
-              <span>Auto-log on due date (auto-deduct)</span>
+              <span>Auto-log on due date</span>
             </label>
             <div style="display:flex;gap:8px;margin-top:12px;">
               ${r ? `<button class="btn btn-danger" id="delRemBtn">Delete</button>` : ''}
