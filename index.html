@@ -530,10 +530,10 @@
     const SEARCH_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
 
     const DEFAULT_WIDGETS = [
-      { id: 'netEarnings', label: 'Net Earnings' },
-      { id: 'netWorthChart', label: 'Net Worth Line Graph' },
-      { id: 'budgetPie', label: 'Budget Summary Pie Chart' },
       { id: 'dailyBar', label: 'Daily Summary Bar Chart' },
+      { id: 'budgetPie', label: 'Budget Summary Pie Chart' },
+      { id: 'netWorthChart', label: 'Net Worth Line Graph' },
+      { id: 'netEarnings', label: 'Net Earnings' },
       { id: 'budgetVsActual', label: 'Budget vs. Actual Bars' },
       { id: 'recentTx', label: 'Recent Transactions' }
     ];
@@ -631,41 +631,42 @@
           cat_other: 6500
         },
         transactions: [
-          { id: 't_m5_1', type: 'income', date: `${shiftYM(CURRENT_YM, -5)}-01`, amount: 42000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
-          { id: 't_m5_2', type: 'expense', date: `${shiftYM(CURRENT_YM, -5)}-06`, amount: 3150, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
-          { id: 't_m5_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -5)}-12`, amount: 4800, payee: 'SM Supermarket', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Monthly groceries' },
-          { id: 't_m5_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -5)}-18`, amount: 1850, payee: 'Shell Gas', categoryId: 'cat_trans', accountId: 'acc_cash', toAccountId: '', label: '', notes: 'Full tank' },
-          { id: 't_m5_5', type: 'expense', date: `${shiftYM(CURRENT_YM, -5)}-22`, amount: 1200, payee: 'Samgyupsalamat', categoryId: 'cat_food', accountId: 'acc_cc', toAccountId: '', label: 'Dinner', notes: '' },
-          { id: 't_m4_1', type: 'income', date: `${shiftYM(CURRENT_YM, -4)}-01`, amount: 42000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
-          { id: 't_m4_2', type: 'income', date: `${shiftYM(CURRENT_YM, -4)}-15`, amount: 4500, payee: 'Freelance Design', categoryId: 'cat_other', accountId: 'acc_gcash', toAccountId: '', label: 'Side Gig', notes: '' },
-          { id: 't_m4_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -4)}-07`, amount: 2980, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
-          { id: 't_m4_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -4)}-14`, amount: 5100, payee: 'S&R Shopping', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Bulk groceries' },
-          { id: 't_m4_5', type: 'expense', date: `${shiftYM(CURRENT_YM, -4)}-25`, amount: 2400, payee: 'Uniqlo', categoryId: 'cat_shop', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Work clothes' },
-          { id: 't_m3_1', type: 'income', date: `${shiftYM(CURRENT_YM, -3)}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
-          { id: 't_m3_2', type: 'expense', date: `${shiftYM(CURRENT_YM, -3)}-05`, amount: 3400, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
-          { id: 't_m3_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -3)}-11`, amount: 3900, payee: 'Puregold', categoryId: 'cat_groc', accountId: 'acc_cash', toAccountId: '', label: '', notes: '' },
-          { id: 't_m3_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -3)}-19`, amount: 2100, payee: 'Petron', categoryId: 'cat_trans', accountId: 'acc_gcash', toAccountId: '', label: '', notes: '' },
-          { id: 't_m3_5', type: 'transfer', date: `${shiftYM(CURRENT_YM, -3)}-20`, amount: 5000, payee: 'BDO CC Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' },
-          { id: 't_m2_1', type: 'income', date: `${shiftYM(CURRENT_YM, -2)}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
-          { id: 't_m2_2', type: 'expense', date: `${shiftYM(CURRENT_YM, -2)}-06`, amount: 3100, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
-          { id: 't_m2_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -2)}-10`, amount: 1699, payee: 'PLDT Fiber', categoryId: 'cat_bills', accountId: 'acc_bank', toAccountId: '', label: 'Internet', notes: '' },
-          { id: 't_m2_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -2)}-15`, amount: 4250, payee: 'SM Supermarket', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: '' },
-          { id: 't_m2_5', type: 'expense', date: `${shiftYM(CURRENT_YM, -2)}-24`, amount: 1950, payee: 'Shopee', categoryId: 'cat_shop', accountId: 'acc_gcash', toAccountId: '', label: 'Online', notes: 'Home essentials' },
-          { id: 't_m1_1', type: 'income', date: `${shiftYM(CURRENT_YM, -1)}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
-          { id: 't_m1_2', type: 'income', date: `${shiftYM(CURRENT_YM, -1)}-16`, amount: 6500, payee: 'Bonus / Incentive', categoryId: 'cat_bonus', accountId: 'acc_bank', toAccountId: '', label: 'Bonus', notes: '' },
-          { id: 't_m1_3', type: 'expense', date: `${shiftYM(CURRENT_YM, -1)}-04`, amount: 3350, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
-          { id: 't_m1_4', type: 'expense', date: `${shiftYM(CURRENT_YM, -1)}-09`, amount: 4600, payee: 'Landers', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Groceries' },
-          { id: 't_m1_5', type: 'expense', date: `${shiftYM(CURRENT_YM, -1)}-14`, amount: 1450, payee: 'Starbucks & Dinner', categoryId: 'cat_food', accountId: 'acc_cash', toAccountId: '', label: '', notes: '' },
-          { id: 't_m1_6', type: 'expense', date: `${shiftYM(CURRENT_YM, -1)}-21`, amount: 1800, payee: 'Shell Gas', categoryId: 'cat_trans', accountId: 'acc_cash', toAccountId: '', label: '', notes: '' },
-          { id: 't_m1_7', type: 'transfer', date: `${shiftYM(CURRENT_YM, -1)}-22`, amount: 4000, payee: 'Loan Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_loan', label: 'Loan', notes: '' },
-          { id: 't1', type: 'income', date: `${CURRENT_YM}-01`, amount: 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
-          { id: 't2', type: 'expense', date: `${CURRENT_YM}-05`, amount: 3200, payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
-          { id: 't3', type: 'expense', date: `${CURRENT_YM}-10`, amount: 2450, payee: 'SM Supermarket', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: '', notes: 'Weekly groceries' },
-          { id: 't6', type: 'expense', date: `${CURRENT_YM}-14`, amount: 1750, payee: 'Shell Gas', categoryId: 'cat_trans', accountId: 'acc_gcash', toAccountId: '', label: 'Fuel', notes: '' },
-          { id: 't7', type: 'expense', date: `${CURRENT_YM}-18`, amount: 2890, payee: 'Lazada', categoryId: 'cat_shop', accountId: 'acc_cc', toAccountId: '', label: 'Gifts', notes: 'Holiday gifts' },
-          { id: 't8', type: 'expense', date: `${CURRENT_YM}-21`, amount: 980, payee: 'GrabFood', categoryId: 'cat_food', accountId: 'acc_gcash', toAccountId: '', label: 'Dinner', notes: '' },
-          { id: 't9', type: 'income', date: `${CURRENT_YM}-24`, amount: 8000, payee: '13th Month / Freelance', categoryId: 'cat_other', accountId: 'acc_bank', toAccountId: '', label: 'Bonus', notes: '' },
-          { id: 't4', type: 'expense', date: TODAY_ISO, amount: 420, payee: 'Jollibee', categoryId: 'cat_food', accountId: 'acc_cash', toAccountId: '', label: '', notes: 'Lunch' },
+          ...Array.from({ length: 12 }, (_, mIdx) => {
+            const delta = mIdx - 11; // -11 through 0 (current month)
+            const ym = shiftYM(CURRENT_YM, delta);
+            const [yr, mo] = ym.split('-').map(Number);
+            const maxDay = delta === 0 ? TODAY.getDate() : new Date(yr, mo, 0).getDate();
+            const d = day => `${ym}-${String(Math.min(day, maxDay)).padStart(2, '0')}`;
+            const rows = [
+              { id: `t_m${mIdx}_sal`, type: 'income', date: d(1), amount: mIdx < 4 ? 42000 : 45000, payee: 'Monthly Salary', categoryId: 'cat_sal', accountId: 'acc_bank', toAccountId: '', label: 'Payroll', notes: '' },
+              { id: `t_m${mIdx}_bill1`, type: 'expense', date: d(5), amount: 2800 + ((mIdx * 170) % 900), payee: 'Meralco', categoryId: 'cat_bills', accountId: 'acc_gcash', toAccountId: '', label: 'Utility', notes: '' },
+              { id: `t_m${mIdx}_bill2`, type: 'expense', date: d(8), amount: 1699, payee: 'PLDT Fiber', categoryId: 'cat_bills', accountId: 'acc_bank', toAccountId: '', label: 'Internet', notes: '' },
+              { id: `t_m${mIdx}_groc1`, type: 'expense', date: d(10), amount: 3400 + ((mIdx * 230) % 1400), payee: 'SM Supermarket', categoryId: 'cat_groc', accountId: 'acc_cc', toAccountId: '', label: 'Groceries', notes: '' },
+              { id: `t_m${mIdx}_fuel`, type: 'expense', date: d(14), amount: 1600 + ((mIdx * 110) % 600), payee: 'Shell Gas', categoryId: 'cat_trans', accountId: 'acc_gcash', toAccountId: '', label: 'Fuel', notes: '' },
+              { id: `t_m${mIdx}_food`, type: 'expense', date: d(18), amount: 850 + ((mIdx * 190) % 900), payee: 'Samgyupsalamat / Dining', categoryId: 'cat_food', accountId: 'acc_cc', toAccountId: '', label: 'Dinner', notes: '' }
+            ];
+            if (maxDay >= 20) rows.push({ id: `t_m${mIdx}_shop`, type: 'expense', date: d(20), amount: 1200 + ((mIdx * 310) % 1800), payee: mIdx % 2 === 0 ? 'Shopee' : 'Uniqlo', categoryId: 'cat_shop', accountId: 'acc_cc', toAccountId: '', label: 'Shopping', notes: '' });
+            if (maxDay >= 22 && mIdx % 3 === 1) rows.push({ id: `t_m${mIdx}_inc2`, type: 'income', date: d(22), amount: 4500 + (mIdx * 250), payee: 'Freelance / Bonus', categoryId: 'cat_other', accountId: 'acc_bank', toAccountId: '', label: 'Side Gig', notes: '' });
+            if (maxDay >= 24) rows.push({ id: `t_m${mIdx}_pay`, type: 'transfer', date: d(24), amount: 3500 + (mIdx % 3) * 1000, payee: 'BDO CC Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' });
+            if (maxDay >= 26) rows.push({ id: `t_m${mIdx}_mov`, type: 'expense', date: d(26), amount: 480 + ((mIdx * 75) % 400), payee: 'SM Cinema', categoryId: 'cat_movies', accountId: 'acc_cash', toAccountId: '', label: 'Movies', notes: '' });
+            return rows;
+          }).flat(),
+          ...Array.from({ length: 7 }, (_, idx) => {
+            const dt = new Date(TODAY);
+            dt.setDate(TODAY.getDate() - (6 - idx));
+            const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            const dailyPresets = [
+              { payee: 'Starbucks Coffee', amount: 215, categoryId: 'cat_food', accountId: 'acc_gcash', label: 'Coffee' },
+              { payee: '7-Eleven Snacks', amount: 145, categoryId: 'cat_food', accountId: 'acc_cash', label: 'Snacks' },
+              { payee: 'Shell Gas', amount: 650, categoryId: 'cat_trans', accountId: 'acc_gcash', label: 'Fuel' },
+              { payee: 'SM Supermarket', amount: 890, categoryId: 'cat_groc', accountId: 'acc_cc', label: 'Groceries' },
+              { payee: 'SM Cinema & Popcorn', amount: 520, categoryId: 'cat_movies', accountId: 'acc_gcash', label: 'Movie' },
+              { payee: 'GrabFood Dinner', amount: 380, categoryId: 'cat_food', accountId: 'acc_gcash', label: 'Dinner' },
+              { payee: 'Jollibee Lunch', amount: 260, categoryId: 'cat_food', accountId: 'acc_cash', label: 'Lunch' }
+            ];
+            const p = dailyPresets[idx];
+            return { id: `t_d7_${idx}`, type: 'expense', date: iso, amount: p.amount, payee: p.payee, categoryId: p.categoryId, accountId: p.accountId, toAccountId: '', label: p.label, notes: '' };
+          }),
           { id: 't5', type: 'transfer', date: TODAY_ISO, amount: 2000, payee: 'BDO CC Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' }
         ],
         reminders: [
@@ -1152,25 +1153,62 @@
           </section>`;
       }
       if (id === 'dailyBar') {
-        const [yr, mo] = state.selectedYM.split('-').map(Number);
-        const daysInMonth = new Date(yr, mo, 0).getDate();
-        const endDay = state.selectedYM === CURRENT_YM ? Math.min(TODAY.getDate(), daysInMonth) : daysInMonth;
-        const count = Math.min(7, endDay);
-        const daily = Array.from({ length: count }, (_, i) => {
-          const day = endDay - (count - 1 - i);
-          const iso = `${state.selectedYM}-${String(day).padStart(2, '0')}`;
-          const sum = monthTx.filter(t => t.type === 'expense' && t.date === iso).reduce((s, t) => s + Number(t.amount), 0);
-          return { day, sum };
+        const latestTxIso = state.transactions.reduce((max, t) => (t.date && t.date > max ? t.date : max), TODAY_ISO);
+        const [yr, mo, da] = latestTxIso.split('-').map(Number);
+        const endDate = new Date(yr, mo - 1, da);
+        const daily = Array.from({ length: 7 }, (_, i) => {
+          const dt = new Date(endDate);
+          dt.setDate(endDate.getDate() - (6 - i));
+          const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          const dayLabel = dt.toLocaleDateString('en-US', { weekday: 'short' });
+          const txs = state.transactions.filter(t => t.date === iso);
+          const inc = txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
+          const exp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+          const net = inc - exp;
+          return { dayLabel, iso, inc, exp, net, absNet: Math.abs(net) };
         });
-        const maxD = Math.max(1, ...daily.map(d => d.sum));
+        const maxD = Math.max(1, ...daily.map(d => d.absNet));
+        const avgExp = numDays => {
+          let total = 0;
+          for (let i = 0; i < numDays; i++) {
+            const dt = new Date(endDate);
+            dt.setDate(endDate.getDate() - i);
+            const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            total += state.transactions.filter(t => t.date === iso && t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
+          }
+          return total / numDays;
+        };
+        const avg7 = avgExp(7);
+        const avg30 = avgExp(30);
+        const cur = state.settings.currency || '₱';
         return `
           <section class="card" data-widget-id="dailyBar">
             <div class="card-head">
               <div class="card-head-left">${handle}<div class="card-title">Daily Summary</div></div>
               <button class="link-btn" data-open-daily type="button">Details →</button>
             </div>
-            <div class="bar-chart">
-              ${daily.map(d => `<div class="bar-col"><div class="bar-fill" style="height:${Math.round((d.sum / maxD) * 100)}%" title="${money(d.sum)}"></div><span class="bar-lbl">${d.day}</span></div>`).join('')}
+            <div style="display:flex;align-items:flex-end;gap:6px;height:132px;padding-top:18px;border-bottom:1px solid var(--border);margin-bottom:8px;">
+              ${daily.map(d => {
+                const barH = d.absNet > 0 ? Math.max(6, Math.round((d.absNet / maxD) * 92)) : 0;
+                const color = d.net >= 0 ? 'var(--green)' : 'var(--red)';
+                const lblAmt = d.absNet > 0 ? `${cur}${Math.round(d.absNet).toLocaleString('en-PH')}` : '';
+                return `
+                  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;">
+                    ${lblAmt ? `<span class="num" style="font-size:10px;font-weight:700;color:${color};line-height:1;white-space:nowrap;">${lblAmt}</span>` : ''}
+                    <div style="width:100%;max-width:34px;height:${barH}px;background:${color};border-radius:6px 6px 2px 2px;transition:height 0.25s ease;" title="${d.dayLabel}: ${d.net >= 0 ? '+' : ''}${money(d.net)}"></div>
+                  </div>`;
+              }).join('')}
+            </div>
+            <div style="display:flex;gap:6px;margin-bottom:12px;">
+              ${daily.map(d => `<div style="flex:1;text-align:center;font-size:10px;color:var(--muted);font-weight:600;">${d.dayLabel}</div>`).join('')}
+            </div>
+            <div style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:12px;align-items:center;">
+              <div></div>
+              <div style="font-weight:700;text-align:right;color:var(--text);">Expense</div>
+              <div class="text-muted">7 days average</div>
+              <div class="num text-red" style="font-weight:700;text-align:right;">-${money(avg7)}</div>
+              <div class="text-muted">30 days average</div>
+              <div class="num text-red" style="font-weight:700;text-align:right;">-${money(avg30)}</div>
             </div>
           </section>`;
       }
@@ -2585,6 +2623,7 @@
               <div style="display:flex;flex-direction:column;gap:8px;">
                 <button class="btn btn-block" id="setExport" type="button">Export JSON Backup</button>
                 <button class="btn btn-block" id="setImport" type="button">Import JSON Backup</button>
+                <button class="btn btn-block" id="setLoadDemo" type="button">Load 12-Month Demo</button>
                 <button class="btn btn-danger btn-block" id="setClearDemo" type="button">Clear Demo Data</button>
               </div>
             </div>`;
@@ -2606,7 +2645,6 @@
 
         document.getElementById('closeSet').onclick = () => closeSettings(false);
         document.getElementById('backSetMenu')?.addEventListener('click', () => { settingsView = 'menu'; renderDrawer(); });
-        document.getElementById('setOverlay').onclick = e => { if (e.target.id === 'setOverlay') closeSettings(false); };
         document.querySelectorAll('[data-set-nav]').forEach(btn => {
           btn.onclick = () => { settingsView = btn.dataset.setNav; renderDrawer(); };
         });
@@ -2640,6 +2678,7 @@
         document.getElementById('setCur')?.addEventListener('input', e => { state.settings.currency = e.target.value || '₱'; saveState(); render(); });
         document.getElementById('setExport')?.addEventListener('click', exportJSON);
         document.getElementById('setImport')?.addEventListener('click', importJSON);
+        document.getElementById('setLoadDemo')?.addEventListener('click', () => confirmLoadDemo(renderDrawer));
         document.getElementById('setClearDemo')?.addEventListener('click', () => { closeSettings(false); confirmClearDemo(); });
         document.getElementById('addSubBtn')?.addEventListener('click', () => {
           const type = document.getElementById('newSubType').value;
@@ -2657,7 +2696,7 @@
           };
         });
         document.querySelectorAll('[data-set-edit-acc]').forEach(btn => {
-          btn.onclick = () => { closeSettings(false); openAccountModal(btn.dataset.setEditAcc); };
+          btn.onclick = () => { openAccountModal(btn.dataset.setEditAcc, { onDone: renderDrawer }); };
         });
         ['asset', 'liability'].forEach(accType => {
           const listEl = document.getElementById(`setAccTypeList_${accType}`);
@@ -2717,6 +2756,7 @@
       a.href = URL.createObjectURL(blob);
       a.download = `coinledger-backup-${TODAY_ISO}.json`;
       a.click();
+      URL.revokeObjectURL(a.href);
     }
 
     function importJSON() {
@@ -2724,20 +2764,43 @@
       inp.type = 'file';
       inp.accept = 'application/json';
       inp.onchange = e => {
-        const file = e.target.files[0]; if (!file) return;
+        const file = e.target.files?.[0];
+        if (!file) return;
         const reader = new FileReader();
         reader.onload = ev => {
           try {
-            const parsed = JSON.parse(ev.target.result);
-            if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.transactions)) {
-              state = migrateState(parsed);
-              saveState(); closeModal(); render();
-            }
+            state = migrateState(JSON.parse(ev.target.result));
+            saveState();
+            render();
           } catch {}
         };
         reader.readAsText(file);
       };
       inp.click();
+    }
+
+    function confirmLoadDemo(onDone = null) {
+      const targetRoot = onDone ? document.getElementById('subModalRoot') : document.getElementById('modalRoot');
+      const closeSelf = onDone ? closeSubModal : closeModal;
+      targetRoot.innerHTML = `
+        <div class="overlay center" id="loadDemoOverlay" style="z-index:${onDone ? 130 : 100};">
+          <div class="modal" style="max-width:340px;">
+            <div class="modal-title" style="margin-bottom:8px;">Load 12-Month Demo?</div>
+            <div class="card-sub" style="margin-bottom:14px;">This will replace your current data with 12 months of sample history (accounts, categories, budgets, transactions, and reminders).</div>
+            <div style="display:flex;gap:8px;"><button class="btn btn-block" id="loadDemoCancel" type="button">Cancel</button><button class="btn btn-primary btn-block" id="loadDemoOk" type="button">Load Demo</button></div>
+          </div>
+        </div>`;
+      document.getElementById('loadDemoCancel').onclick = closeSelf;
+      document.getElementById('loadDemoOverlay').onclick = e => { if (e.target.id === 'loadDemoOverlay') closeSelf(); };
+      document.getElementById('loadDemoOk').onclick = () => {
+        const cur = state.settings.currency || '₱';
+        state = buildSampleData();
+        state.settings.currency = cur;
+        saveState();
+        closeSelf();
+        render();
+        if (onDone) onDone();
+      };
     }
 
     function confirmClearDemo() {
