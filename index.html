@@ -2165,29 +2165,35 @@
       el.addEventListener('pointerup', cancel);
       el.addEventListener('pointercancel', cancel);
       el.addEventListener('contextmenu', e => e.preventDefault());
-      el.onclick = e => { if (held || moved) { held = false; moved = false; e.preventDefault(); e.stopPropagation(); return; } onTap(e); };
+      el.onclick = e => {
+        if (held || moved) { held = false; moved = false; e.preventDefault(); e.stopPropagation(); return; }
+        onTap(e);
+      };
     }
 
-    function confirmDeleteCategory(catId) {
+    function confirmDeleteCategory(catId, onDone = null) {
       const cat = getCategory(catId); if (!cat) return;
       const label = cat.parentId ? 'Category' : 'Category Type';
-      document.getElementById('modalRoot').innerHTML = `
-        <div class="overlay center" id="delCatOverlay">
+      const targetRoot = onDone ? document.getElementById('subModalRoot') : document.getElementById('modalRoot');
+      const closeSelf = onDone ? closeSubModal : closeModal;
+      targetRoot.innerHTML = `
+        <div class="overlay center" id="delCatOverlay" style="z-index:${onDone ? 130 : 100};">
           <div class="modal" style="max-width:340px;">
             <div class="modal-title" style="margin-bottom:8px;">Delete ${label}?</div>
             <div class="card-sub" style="margin-bottom:14px;">Delete <strong>${escapeHTML(cat.icon)} ${escapeHTML(cat.name)}</strong> and its monthly budget?</div>
             <div style="display:flex;gap:8px;"><button class="btn btn-block" id="delCatCancel" type="button">Cancel</button><button class="btn btn-danger btn-block" id="delCatOk" type="button">Delete</button></div>
           </div>
         </div>`;
-      document.getElementById('delCatCancel').onclick = closeModal;
-      document.getElementById('delCatOverlay').onclick = e => { if (e.target.id === 'delCatOverlay') closeModal(); };
+      document.getElementById('delCatCancel').onclick = closeSelf;
+      document.getElementById('delCatOverlay').onclick = e => { if (e.target.id === 'delCatOverlay') closeSelf(); };
       document.getElementById('delCatOk').onclick = () => {
         const removeIds = new Set([catId, ...getChildren(catId).map(c => c.id)]);
         state.categories = state.categories.filter(c => !removeIds.has(c.id));
         removeIds.forEach(id => delete state.budgets[id]);
         state.transactions.forEach(t => { if (removeIds.has(t.categoryId)) t.categoryId = ''; });
         state.reminders.forEach(r => { if (removeIds.has(r.categoryId)) r.categoryId = ''; });
-        saveState(); closeModal(); render();
+        saveState(); closeSelf(); render();
+        if (onDone) onDone();
       };
     }
 
@@ -2212,8 +2218,9 @@
         <div class="overlay center" id="budOverlay">
           <div class="modal" style="max-width:340px;">
             <div class="modal-head"><div class="modal-title">${escapeHTML(cat.icon)} ${escapeHTML(cat.name)}</div><button class="icon-btn" id="closeBud" type="button">✕</button></div>
-            <div class="field"><label>Monthly ${cat.type === 'income' ? 'Income Target' : 'Budget Limit'} (${escapeHTML(state.settings.currency)})</label><div class="input-with-btn"><input class="input num" type="number" step="0.01" id="budAmt" value="${state.budgets[catId] ?? 0}" /><button type="button" class="inline-ico-btn" id="openBudCalcBtn" title="Calculator">${CALC_SVG}</button></div></div>
+            <div class="field"><label>Monthly ${cat.type === 'income' ? 'Target' : 'Budget'} (${escapeHTML(state.settings.currency)})</label><div class="input-with-btn"><input class="input num" type="number" step="0.01" id="budAmt" value="${state.budgets[catId] || ''}" /><button type="button" class="inline-ico-btn" id="openBudCalcBtn" title="Calculator">${CALC_SVG}</button></div></div>
             <button class="btn btn-primary btn-block" id="saveBudBtn" type="button">Save Budget</button>
+            <button class="btn btn-danger btn-block" id="delBudBtn" style="margin-top:8px;" type="button">Delete Category</button>
           </div>
         </div>`;
       document.getElementById('closeBud').onclick = closeModal;
@@ -2224,12 +2231,15 @@
         if (val > 0) state.budgets[catId] = val; else delete state.budgets[catId];
         saveState(); closeModal(); render();
       };
+      document.getElementById('delBudBtn').onclick = () => confirmDeleteCategory(catId);
     }
 
-    function openCategoryModal({ type = 'expense', parentId = null } = {}) {
+    function openCategoryModal({ type = 'expense', parentId = null, onDone = null } = {}) {
       const parent = parentId ? getCategory(parentId) : null;
-      document.getElementById('modalRoot').innerHTML = `
-        <div class="overlay center" id="catOverlay">
+      const targetRoot = onDone ? document.getElementById('subModalRoot') : document.getElementById('modalRoot');
+      const closeSelf = onDone ? closeSubModal : closeModal;
+      targetRoot.innerHTML = `
+        <div class="overlay center" id="catOverlay" style="z-index:${onDone ? 130 : 100};">
           <div class="modal" style="max-width:360px;">
             <div class="modal-head"><div class="modal-title">${parent ? `Add New Category (${escapeHTML(parent.name)})` : `Add New ${type === 'income' ? 'Income' : 'Expense'} Category Type`}</div><button class="icon-btn" id="closeCat" type="button">✕</button></div>
             <div class="field"><label>Name</label><input class="input" id="catName" placeholder="${parent ? 'e.g. Fuel, Freelance' : 'e.g. Car, Entertainment'}" /></div>
@@ -2238,20 +2248,36 @@
             <button class="btn btn-primary btn-block" id="saveCatBtn" type="button">${parent ? 'Save Category' : 'Save Category Type'}</button>
           </div>
         </div>`;
-      document.getElementById('closeCat').onclick = closeModal;
-      document.getElementById('catOverlay').onclick = e => { if (e.target.id === 'catOverlay') closeModal(); };
+      document.getElementById('closeCat').onclick = closeSelf;
+      document.getElementById('catOverlay').onclick = e => { if (e.target.id === 'catOverlay') closeSelf(); };
       document.getElementById('openCatCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('catBud').value, val => { document.getElementById('catBud').value = val; });
       document.getElementById('saveCatBtn').onclick = () => {
         const name = document.getElementById('catName').value.trim(); if (!name) return;
         const id = uid('cat');
         state.categories.push({ id, name, icon: document.getElementById('catIcon').value || '•', color: type === 'income' ? '#10b981' : '#38bdf8', type, parentId: parentId || null });
         state.budgets[id] = parseFloat(document.getElementById('catBud').value) || 0;
-        saveState(); closeModal(); render();
+        saveState(); closeSelf(); render();
+        if (onDone) onDone();
       };
     }
 
     /* Settings Slide-Over Drawer */
+    let settingsHistoryActive = false;
     function openSettingsDrawer() {
+      if (!settingsHistoryActive) {
+        history.pushState({ coinledgerSettings: true }, '');
+        settingsHistoryActive = true;
+      }
+      const closeSettings = (fromPopState = false) => {
+        if (settingsHistoryActive && !fromPopState) {
+          settingsHistoryActive = false;
+          history.back();
+        } else {
+          settingsHistoryActive = false;
+        }
+        closeModal();
+      };
+
       const renderCatGroup = (type, label, colorClass) => {
         const parents = state.categories.filter(c => c.type === type && !c.parentId);
         return `
@@ -2358,18 +2384,18 @@
             </div>
           </div>`;
 
-        document.getElementById('closeSet').onclick = closeModal;
-        document.getElementById('setOverlay').onclick = e => { if (e.target.id === 'setOverlay') closeModal(); };
-        document.querySelectorAll('[data-set-add-parent]').forEach(b => b.onclick = () => openCategoryModal({ type: b.dataset.setAddParent, parentId: null }));
-        document.querySelectorAll('[data-set-add-sub]').forEach(b => b.onclick = () => openCategoryModal({ type: b.dataset.setSubType, parentId: b.dataset.setAddSub }));
-        document.querySelectorAll('[data-set-del-cat]').forEach(b => b.onclick = () => confirmDeleteCategory(b.dataset.setDelCat));
+        document.getElementById('closeSet').onclick = () => closeSettings(false);
+        document.getElementById('setOverlay').onclick = e => { if (e.target.id === 'setOverlay') closeSettings(false); };
+        document.querySelectorAll('[data-set-add-parent]').forEach(b => b.onclick = () => openCategoryModal({ type: b.dataset.setAddParent, parentId: null, onDone: renderDrawer }));
+        document.querySelectorAll('[data-set-add-sub]').forEach(b => b.onclick = () => openCategoryModal({ type: b.dataset.setSubType, parentId: b.dataset.setAddSub, onDone: renderDrawer }));
+        document.querySelectorAll('[data-set-del-cat]').forEach(b => b.onclick = () => confirmDeleteCategory(b.dataset.setDelCat, renderDrawer));
         document.getElementById('togNW').onchange = e => { state.settings.showNetWorth = e.target.checked; saveState(); render(); };
         document.getElementById('togStats').onchange = e => { state.settings.showStats = e.target.checked; saveState(); render(); };
         document.querySelectorAll('[data-tog-widget]').forEach(cb => cb.onchange = () => { state.settings.showWidgets[cb.dataset.togWidget] = cb.checked; saveState(); render(); });
         document.getElementById('setCur').oninput = e => { state.settings.currency = e.target.value || '₱'; saveState(); render(); };
         document.getElementById('setExport').onclick = exportJSON;
         document.getElementById('setImport').onclick = importJSON;
-        document.getElementById('setClearDemo').onclick = () => { closeModal(); confirmClearDemo(); };
+        document.getElementById('setClearDemo').onclick = () => { closeSettings(false); confirmClearDemo(); };
         document.getElementById('addSubBtn').onclick = () => {
           const type = document.getElementById('newSubType').value;
           const name = document.getElementById('newSubName').value.trim();
@@ -2386,7 +2412,7 @@
           };
         });
         document.querySelectorAll('[data-set-edit-acc]').forEach(btn => {
-          btn.onclick = () => { closeModal(); openAccountModal(btn.dataset.setEditAcc); };
+          btn.onclick = () => { closeSettings(false); openAccountModal(btn.dataset.setEditAcc); };
         });
         ['asset', 'liability'].forEach(accType => {
           const listEl = document.getElementById(`setAccTypeList_${accType}`);
@@ -2412,6 +2438,18 @@
       };
       renderDrawer();
     }
+
+    window.addEventListener('popstate', () => {
+      if (settingsHistoryActive) {
+        if (document.getElementById('subModalRoot')?.innerHTML.trim()) {
+          closeSubModal();
+          history.pushState({ coinledgerSettings: true }, '');
+          return;
+        }
+        settingsHistoryActive = false;
+        closeModal();
+      }
+    });
 
     function exportJSON() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
