@@ -218,12 +218,12 @@
 
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 11px 14px; border-radius: 12px; font-size: 14px; font-weight: 700;
+      padding: 11px 14px; border-radius: 12px; font-size: 14px; font-weight: 700; line-height: 1;
       border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; font-family: inherit;
     }
     .btn-primary { background: linear-gradient(135deg, #10b981, #06b6d4); color: #052e16; border: none; }
     .btn-danger { background: rgba(251,113,133,0.12); color: var(--red); border-color: rgba(251,113,133,0.3); }
-    .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 10px; }
+    .btn-sm { padding: 8px 10px; font-size: 12px; border-radius: 10px; line-height: 1; }
     .btn-block { width: 100%; }
 
     /* Custom Category Picker Button & Modal */
@@ -384,6 +384,13 @@
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
       padding: 10px 12px; margin-bottom: 8px;
     }
+    .set-menu-btn {
+      width: 100%; display: flex; align-items: center; justify-content: flex-start;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
+      color: var(--text); padding: 14px 16px; margin-bottom: 10px;
+      font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; text-align: left;
+    }
+    .set-menu-btn:hover { background: var(--surface-3); }
     .set-row-left { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
     .pinned-tag { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
 
@@ -425,7 +432,7 @@
       to { opacity: 1; transform: translateY(0); }
     }
     .tab-enter { animation: tabFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
-    .tx-row, .sub-row, [data-edit-budget] {
+    .tx-row, .sub-row, [data-edit-budget], [data-set-edit-parent], [data-acc-type-id] {
       transition: transform 0.18s ease, background-color 0.25s ease, box-shadow 0.25s ease;
       user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     }
@@ -436,7 +443,7 @@
     }
 
     button, .btn, .icon-btn, .month-btn, .link-btn, .pill, .fab,
-    .inline-ico-btn, .calc-key, .seg button, .ne-toggle-btn, .ne-tab-btn, .picker-item, .picker-btn {
+    .inline-ico-btn, .calc-key, .seg button, .ne-toggle-btn, .ne-tab-btn, .picker-item, .picker-btn, [data-edit-child], [data-edit-type-acc] {
       transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
                   background-color 0.18s ease,
                   border-color 0.18s ease,
@@ -445,7 +452,7 @@
     }
     button:active, .btn:active, .icon-btn:active, .month-btn:active, .link-btn:active,
     .pill:active, .fab:active, .inline-ico-btn:active, .calc-key:active,
-    .seg button:active, .ne-toggle-btn:active, .ne-tab-btn:active, .picker-item:active, .picker-btn:active {
+    .seg button:active, .ne-toggle-btn:active, .ne-tab-btn:active, .picker-item:active, .picker-btn:active, [data-edit-child]:active, [data-edit-type-acc]:active {
       transform: scale(0.92);
     }
   </style>
@@ -1888,16 +1895,21 @@
         document.getElementById('calcOverlay').onclick = e => { if (e.target.id === 'calcOverlay') closeSubModal(); };
         document.querySelectorAll('#calcOverlay [data-k]').forEach(btn => btn.onclick = () => {
           const k = btn.dataset.k;
-          if (k === 'C') expr = ''; else if (k === 'BS') expr = expr.slice(0, -1); else if (k === '=') expr = String(evaluateMath(expr)); else if (k === 'OK') { onApply(evaluateMath(expr)); closeSubModal(); return; } else expr += k;
+          if (k === 'C') expr = '';
+          else if (k === 'BS') expr = expr.slice(0, -1);
+          else if (k === '=') expr = String(evaluateMath(expr));
+          else if (k === 'OK') { onApply(evaluateMath(expr)); closeSubModal(); return; }
+          else expr += k;
           renderCalc();
         });
       };
       renderCalc();
     }
 
-    function openAccountModal(accId = null) {
+    function openAccountModal(accId = null, opts = {}) {
+      const { defaultType = 'asset', defaultSubtype = null, onDone = null, onBack = null } = opts || {};
       const existing = accId ? getAccount(accId) : null;
-      let accType = existing ? existing.type : 'asset';
+      let accType = existing ? existing.type : defaultType;
       const currentBal = existing ? computeAccountBalance(existing.id) : 0;
       const initialLatestSigned = existing ? (existing.type === 'liability' ? -currentBal : currentBal) : 0;
       const initialStartRaw = existing ? (Number(existing.initialBalance) || 0) : 0;
@@ -1907,15 +1919,23 @@
       let latestSign = initialLatestSigned < 0 ? -1 : 1;
       let latestAbs = Math.abs(initialLatestSigned);
       let accNameVal = existing ? existing.name : '';
-      let accSubVal = existing?.subtype || (DEFAULT_SUBTYPES[accType][0]);
+      let accSubVal = existing?.subtype || defaultSubtype || (DEFAULT_SUBTYPES[accType][0]);
+      const targetRoot = onDone ? document.getElementById('subModalRoot') : document.getElementById('modalRoot');
+      const closeSelf = onDone ? closeSubModal : closeModal;
 
       const renderModal = () => {
         const subtypes = state.settings.accountSubtypes?.[accType] || DEFAULT_SUBTYPES[accType];
         if (!subtypes.includes(accSubVal)) accSubVal = subtypes[0];
-        document.getElementById('modalRoot').innerHTML = `
-          <div class="overlay center" id="accOverlay">
+        targetRoot.innerHTML = `
+          <div class="overlay center" id="accOverlay" style="z-index:${onDone ? 130 : 100};">
             <div class="modal" style="max-width:380px;">
-              <div class="modal-head"><div class="modal-title">${existing ? 'Edit Account' : 'New Account'}</div><button class="icon-btn" id="closeAcc" type="button">✕</button></div>
+              <div class="modal-head">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  ${onBack ? `<button class="icon-btn" id="backAccBtn" type="button" title="Back">←</button>` : ''}
+                  <div class="modal-title">${existing ? 'Edit Account' : 'New Account'}</div>
+                </div>
+                <button class="icon-btn" id="closeAcc" type="button">✕</button>
+              </div>
               <div class="field"><label>Name</label><input class="input" id="accName" value="${escapeHTML(accNameVal)}" /></div>
               <div class="field"><label>Category</label><div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:0;"><button type="button" id="accCatAsset" class="${accType === 'asset' ? 'active-income' : ''}">Assets</button><button type="button" id="accCatLiab" class="${accType === 'liability' ? 'active-expense' : ''}">Liabilities</button></div></div>
               <div class="field"><label>Account Type</label><select class="select" id="accSub">${subtypes.map(s => `<option value="${escapeHTML(s)}" ${s === accSubVal ? 'selected' : ''}>${escapeHTML(s)}</option>`).join('')}</select></div>
@@ -1954,67 +1974,141 @@
           const l = parseFloat(document.getElementById('accLatestBal')?.value);
           if (Number.isFinite(l)) latestAbs = Math.abs(l);
         };
-
-        document.getElementById('closeAcc').onclick = closeModal;
-        document.getElementById('accOverlay').onclick = e => { if (e.target.id === 'accOverlay') closeModal(); };
+        document.getElementById('closeAcc').onclick = closeSelf;
+        document.getElementById('backAccBtn')?.addEventListener('click', () => onBack());
+        document.getElementById('accOverlay').onclick = e => { if (e.target.id === 'accOverlay') closeSelf(); };
         document.getElementById('accCatAsset').onclick = () => { syncDraft(); accType = 'asset'; renderModal(); };
         document.getElementById('accCatLiab').onclick = () => { syncDraft(); accType = 'liability'; renderModal(); };
-        document.getElementById('accStartSignBtn').onclick = () => { syncDraft(); startSign = -startSign; renderModal(); };
-        document.getElementById('accLatestSignBtn')?.addEventListener('click', () => { syncDraft(); latestSign = -latestSign; renderModal(); });
-        document.getElementById('openAccCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('accBal').value, val => {
-          startAbs = Math.abs(val);
-          if (val < 0) startSign = -1;
-          renderModal();
-        });
-        document.getElementById('openAccLatestCalcBtn')?.addEventListener('click', () => openCalculatorPicker(document.getElementById('accLatestBal').value, val => {
-          latestAbs = Math.abs(val);
-          if (val < 0) latestSign = -1;
-          renderModal();
-        }));
+        document.getElementById('accStartSignBtn').onclick = () => { syncDraft(); startSign *= -1; renderModal(); };
+        document.getElementById('accLatestSignBtn')?.addEventListener('click', () => { syncDraft(); latestSign *= -1; renderModal(); });
+        document.getElementById('openAccCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('accBal').value, val => { startAbs = Math.abs(val); document.getElementById('accBal').value = startAbs; });
+        document.getElementById('openAccLatestCalcBtn')?.addEventListener('click', () => openCalculatorPicker(document.getElementById('accLatestBal').value, val => { latestAbs = Math.abs(val); document.getElementById('accLatestBal').value = latestAbs; }));
         document.getElementById('saveAccBtn').onclick = () => {
           syncDraft();
           const name = accNameVal.trim(); if (!name) return;
-          const newInitBal = startSign * (Math.abs(parseFloat(document.getElementById('accBal').value) || 0));
+          const newInitBal = startSign * (parseFloat(startAbs) || 0);
           if (existing) {
             existing.name = name;
             existing.type = accType;
             existing.subtype = accSubVal;
             existing.initialBalance = newInitBal;
-
-            const latestEl = document.getElementById('accLatestBal');
-            if (latestEl) {
-              const rawAbs = parseFloat(latestEl.value);
-              if (Number.isFinite(rawAbs)) {
-                const rawLatest = latestSign * Math.abs(rawAbs);
-                const signedNow = existing.type === 'liability'
-                  ? -computeAccountBalance(existing.id)
-                  : computeAccountBalance(existing.id);
-                const diff = Math.round((rawLatest - signedNow) * 100) / 100;
-                if (Math.abs(diff) >= 0.01) {
-                  state.transactions.push({
-                    id: uid('tx'),
-                    createdAt: Date.now(),
-                    type: diff > 0 ? 'income' : 'expense',
-                    date: TODAY_ISO,
-                    amount: Math.abs(diff),
-                    payee: 'Balance Adjustment',
-                    categoryId: '',
-                    accountId: existing.id,
-                    toAccountId: '',
-                    label: 'Balance Adjustment',
-                    notes: `Adjusted ${existing.name} from ${money(signedNow)} to ${money(rawLatest)}`
-                  });
-                }
+            const latestInput = document.getElementById('accLatestBal');
+            if (latestInput) {
+              const newLatestSigned = latestSign * (parseFloat(latestAbs) || 0);
+              const updatedBal = computeAccountBalance(existing.id);
+              const currentLatestSigned = existing.type === 'liability' ? -updatedBal : updatedBal;
+              const diff = Math.round((newLatestSigned - currentLatestSigned) * 100) / 100;
+              if (Math.abs(diff) >= 0.01) {
+                state.transactions.push({
+                  id: uid('tx'),
+                  createdAt: Date.now(),
+                  type: diff > 0 ? 'income' : 'expense',
+                  date: TODAY_ISO,
+                  amount: Math.abs(diff),
+                  payee: `Balance Adjustment (${existing.name})`,
+                  categoryId: '',
+                  accountId: existing.id,
+                  toAccountId: '',
+                  label: 'Balance Adjustment',
+                  notes: `Adjusted from ${money(currentLatestSigned)} to ${money(newLatestSigned)}`
+                });
               }
             }
           } else {
             state.accounts.push({ id: uid('acc'), name, type: accType, subtype: accSubVal, initialBalance: newInitBal, closed: false });
           }
-          saveState(); closeModal(); render();
+          saveState(); closeSelf(); render();
+          if (onDone) onDone();
         };
-        document.getElementById('toggleCloseAccBtn')?.addEventListener('click', () => { existing.closed = !existing.closed; saveState(); closeModal(); render(); });
+        document.getElementById('toggleCloseAccBtn')?.addEventListener('click', () => { existing.closed = !existing.closed; saveState(); closeSelf(); render(); if (onDone) onDone(); });
       };
       renderModal();
+    }
+
+    function openEditAccountTypeModal(accType, subtypeName, onDone = null) {
+      let currentName = subtypeName;
+      const targetRoot = onDone ? document.getElementById('subModalRoot') : document.getElementById('modalRoot');
+      const closeSelf = onDone ? closeSubModal : closeModal;
+
+      const renderEditType = () => {
+        const list = state.settings.accountSubtypes?.[accType] || DEFAULT_SUBTYPES[accType];
+        const idx = list.indexOf(currentName);
+        if (idx === -1) { closeSelf(); return; }
+        const accsInType = state.accounts.filter(a => a.type === accType && (a.subtype || (accType === 'liability' ? 'Other Liability' : 'Other Asset')) === currentName);
+        targetRoot.innerHTML = `
+          <div class="overlay center" id="editAccTypeOverlay" style="z-index:${onDone ? 130 : 100};">
+            <div class="modal" style="max-width:390px;">
+              <div class="modal-head">
+                <div class="modal-title">Edit Account Type</div>
+                <button class="icon-btn" id="closeEditAccType" type="button">✕</button>
+              </div>
+              <div class="field"><label>Account Type Name</label><input class="input" id="editAccTypeName" value="${escapeHTML(currentName)}" /></div>
+              <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <span class="card-sub" style="font-weight:700;color:var(--text);">Accounts</span>
+                  <button type="button" class="btn btn-sm" id="editTypeAddAccBtn">+ Account</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  ${accsInType.length ? accsInType.map(a => {
+                    const bal = computeAccountBalance(a.id);
+                    const signed = a.type === 'liability' ? -bal : bal;
+                    const cls = signed === 0 ? 'text-muted' : (signed < 0 ? 'text-red' : 'text-green');
+                    return `
+                      <div class="set-row" style="margin-bottom:0;cursor:pointer;" data-edit-type-acc="${escapeHTML(a.id)}">
+                        <span style="font-size:13px;font-weight:600;">${escapeHTML(a.name)}${a.closed ? ' <span class="pinned-tag">Closed</span>' : ''}</span>
+                        <span class="${cls} num" style="font-size:12px;font-weight:700;">${money(Math.abs(signed))}</span>
+                      </div>`;
+                  }).join('') : `<div class="card-sub">No accounts in this type</div>`}
+                </div>
+              </div>
+              <button class="btn btn-primary btn-block" id="saveEditAccTypeBtn" type="button">Save Changes</button>
+              ${list.length > 1 ? `<button class="btn btn-danger btn-block" id="delEditAccTypeBtn" style="margin-top:8px;" type="button">Delete Account Type</button>` : ''}
+            </div>
+          </div>`;
+
+        document.getElementById('closeEditAccType').onclick = closeSelf;
+        document.getElementById('editAccTypeOverlay').onclick = e => { if (e.target.id === 'editAccTypeOverlay') closeSelf(); };
+        document.getElementById('editTypeAddAccBtn').onclick = () => {
+          openAccountModal(null, {
+            defaultType: accType,
+            defaultSubtype: currentName,
+            onDone: () => { if (onDone) onDone(); openEditAccountTypeModal(accType, currentName, onDone); },
+            onBack: () => openEditAccountTypeModal(accType, currentName, onDone)
+          });
+        };
+        document.querySelectorAll('[data-edit-type-acc]').forEach(row => {
+          row.onclick = () => {
+            openAccountModal(row.dataset.editTypeAcc, {
+              onDone: () => { if (onDone) onDone(); openEditAccountTypeModal(accType, currentName, onDone); },
+              onBack: () => openEditAccountTypeModal(accType, currentName, onDone)
+            });
+          };
+        });
+        document.getElementById('saveEditAccTypeBtn').onclick = () => {
+          const newName = document.getElementById('editAccTypeName').value.trim();
+          if (!newName) return;
+          if (newName !== currentName) {
+            list[idx] = newName;
+            state.accounts.forEach(a => {
+              if (a.type === accType && a.subtype === currentName) a.subtype = newName;
+            });
+            currentName = newName;
+          }
+          saveState();
+          closeSelf();
+          render();
+          if (onDone) onDone();
+        };
+        document.getElementById('delEditAccTypeBtn')?.addEventListener('click', () => {
+          if (list.length <= 1) return;
+          list.splice(idx, 1);
+          saveState();
+          closeSelf();
+          render();
+          if (onDone) onDone();
+        });
+      };
+      renderEditType();
     }
 
     function openReminderModal(remId = null) {
@@ -2242,7 +2336,7 @@
         <div class="overlay center" id="catOverlay" style="z-index:${onDone ? 130 : 100};">
           <div class="modal" style="max-width:360px;">
             <div class="modal-head"><div class="modal-title">${parent ? `Add New Category (${escapeHTML(parent.name)})` : `Add New ${type === 'income' ? 'Income' : 'Expense'} Category Type`}</div><button class="icon-btn" id="closeCat" type="button">✕</button></div>
-            <div class="field"><label>Name</label><input class="input" id="catName" placeholder="${parent ? 'e.g. Fuel, Freelance' : 'e.g. Car, Entertainment'}" /></div>
+            <div class="field"><label>Name</label><input class="input" id="catName" placeholder="${parent ? 'Category name' : 'Category type name'}" /></div>
             <div class="field"><label>Icon (emoji)</label><input class="input" id="catIcon" value="${type === 'income' ? '💵' : '🏷️'}" /></div>
             <div class="field"><label>Monthly ${type === 'income' ? 'Target' : 'Budget'} (${escapeHTML(state.settings.currency)})</label><div class="input-with-btn"><input class="input num" type="number" step="0.01" id="catBud" value="0" /><button type="button" class="inline-ico-btn" id="openCatCalcBtn" title="Calculator">${CALC_SVG}</button></div></div>
             <button class="btn btn-primary btn-block" id="saveCatBtn" type="button">${parent ? 'Save Category' : 'Save Category Type'}</button>
@@ -2261,6 +2355,103 @@
       };
     }
 
+    function openEditCategoryModal(catId, onDone = null, onBack = null) {
+      const cat = getCategory(catId);
+      if (!cat) return;
+      const isParent = !cat.parentId;
+      const targetRoot = onDone ? document.getElementById('subModalRoot') : document.getElementById('modalRoot');
+      const closeSelf = onDone ? closeSubModal : closeModal;
+
+      const renderEdit = () => {
+        const kids = isParent ? getChildren(cat.id) : [];
+        targetRoot.innerHTML = `
+          <div class="overlay center" id="editCatOverlay" style="z-index:${onDone ? 130 : 100};">
+            <div class="modal" style="max-width:390px;">
+              <div class="modal-head">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  ${onBack ? `<button class="icon-btn" id="backEditCat" type="button" title="Back">←</button>` : ''}
+                  <div class="modal-title">${isParent ? 'Edit Category Type' : 'Edit Category'}</div>
+                </div>
+                <button class="icon-btn" id="closeEditCat" type="button">✕</button>
+              </div>
+              <div class="field-row">
+                <div class="field"><label>Name</label><input class="input" id="editCatName" value="${escapeHTML(cat.name)}" /></div>
+                <div class="field"><label>Icon</label><input class="input" id="editCatIcon" value="${escapeHTML(cat.icon || '•')}" /></div>
+              </div>
+              ${!isParent ? `
+                <div class="field">
+                  <label>Monthly ${cat.type === 'income' ? 'Target' : 'Budget'} (${escapeHTML(state.settings.currency)})</label>
+                  <div class="input-with-btn">
+                    <input class="input num" type="number" step="0.01" id="editCatBud" value="${state.budgets[cat.id] || 0}" />
+                    <button type="button" class="inline-ico-btn" id="openEditCatCalcBtn" title="Calculator">${CALC_SVG}</button>
+                  </div>
+                </div>` : `
+                <div style="margin-bottom:14px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span class="card-sub" style="font-weight:700;color:var(--text);">Categories</span>
+                    <button type="button" class="btn btn-sm" id="editCatAddChildBtn">+ Category</button>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    ${kids.length ? kids.map(k => `
+                      <div class="set-row" style="margin-bottom:0;cursor:pointer;" data-edit-child="${escapeHTML(k.id)}">
+                        <span style="font-size:13px;font-weight:600;">${escapeHTML(k.icon)} ${escapeHTML(k.name)}</span>
+                        <div style="display:flex;gap:6px;align-items:center;">
+                          <span class="card-sub num" style="margin:0;">${money(state.budgets[k.id] || 0)}</span>
+                          <button type="button" class="btn btn-sm btn-danger" data-del-child="${escapeHTML(k.id)}" style="padding:4px 8px;font-size:11px;">✕</button>
+                        </div>
+                      </div>`).join('') : `<div class="card-sub">No categories yet</div>`}
+                  </div>
+                </div>`}
+              <button class="btn btn-primary btn-block" id="saveEditCatBtn" type="button">Save Changes</button>
+              <button class="btn btn-danger btn-block" id="delEditCatBtn" style="margin-top:8px;" type="button">Delete ${isParent ? 'Category Type' : 'Category'}</button>
+            </div>
+          </div>`;
+
+        document.getElementById('closeEditCat').onclick = closeSelf;
+        document.getElementById('backEditCat')?.addEventListener('click', () => onBack());
+        document.getElementById('editCatOverlay').onclick = e => { if (e.target.id === 'editCatOverlay') closeSelf(); };
+        document.getElementById('openEditCatCalcBtn')?.addEventListener('click', () => {
+          openCalculatorPicker(document.getElementById('editCatBud').value, val => {
+            document.getElementById('editCatBud').value = val;
+          });
+        });
+        document.getElementById('editCatAddChildBtn')?.addEventListener('click', () => {
+          openCategoryModal({ type: cat.type, parentId: cat.id, onDone: () => { if (onDone) onDone(); openEditCategoryModal(cat.id, onDone); } });
+        });
+        document.querySelectorAll('[data-edit-child]').forEach(row => {
+          row.onclick = e => {
+            if (e.target.closest('[data-del-child]')) return;
+            openEditCategoryModal(
+              row.dataset.editChild,
+              () => { if (onDone) onDone(); openEditCategoryModal(cat.id, onDone); },
+              () => openEditCategoryModal(cat.id, onDone)
+            );
+          };
+        });
+        document.querySelectorAll('[data-del-child]').forEach(btn => {
+          btn.onclick = e => {
+            e.stopPropagation();
+            confirmDeleteCategory(btn.dataset.delChild, () => { if (onDone) onDone(); openEditCategoryModal(cat.id, onDone); });
+          };
+        });
+        document.getElementById('saveEditCatBtn').onclick = () => {
+          const newName = document.getElementById('editCatName').value.trim();
+          if (!newName) return;
+          cat.name = newName;
+          cat.icon = document.getElementById('editCatIcon').value || '•';
+          if (!isParent) {
+            state.budgets[cat.id] = parseFloat(document.getElementById('editCatBud').value) || 0;
+          }
+          saveState();
+          closeSelf();
+          render();
+          if (onDone) onDone();
+        };
+        document.getElementById('delEditCatBtn').onclick = () => confirmDeleteCategory(cat.id, onDone);
+      };
+      renderEdit();
+    }
+
     /* Settings Slide-Over Drawer */
     let settingsHistoryActive = false;
     function openSettingsDrawer() {
@@ -2268,6 +2459,8 @@
         history.pushState({ coinledgerSettings: true }, '');
         settingsHistoryActive = true;
       }
+      let settingsView = 'menu'; // 'menu' | 'dashboard' | 'categories' | 'accounts' | 'currency'
+
       const closeSettings = (fromPopState = false) => {
         if (settingsHistoryActive && !fromPopState) {
           settingsHistoryActive = false;
@@ -2289,7 +2482,7 @@
             ${parents.map(p => {
               const kids = getChildren(p.id);
               return `
-                <div class="set-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div class="set-row" style="flex-direction:column;align-items:stretch;gap:6px;cursor:pointer;" data-set-edit-parent="${escapeHTML(p.id)}">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                     <span style="font-size:13px;font-weight:700;">${escapeHTML(p.icon)} ${escapeHTML(p.name)}</span>
                     <div style="display:flex;gap:6px;">
@@ -2298,7 +2491,7 @@
                     </div>
                   </div>
                   ${kids.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;padding-left:8px;border-left:2px solid var(--border);">
-                    ${kids.map(k => `<span class="badge" style="gap:6px;">${escapeHTML(k.icon)} ${escapeHTML(k.name)} <button type="button" data-set-del-cat="${escapeHTML(k.id)}" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:11px;line-height:1;">✕</button></span>`).join('')}
+                    ${kids.map(k => `<span class="badge" style="gap:6px;cursor:pointer;" data-set-edit-cat="${escapeHTML(k.id)}">${escapeHTML(k.icon)} ${escapeHTML(k.name)} <button type="button" data-set-del-cat="${escapeHTML(k.id)}" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:11px;line-height:1;">✕</button></span>`).join('')}
                   </div>` : ''}
                 </div>`;
             }).join('')}
@@ -2306,109 +2499,161 @@
       };
 
       const renderDrawer = () => {
+        const titles = {
+          menu: 'Settings',
+          dashboard: 'Dashboard Setup',
+          categories: 'Categories',
+          accounts: 'Accounts',
+          currency: 'Currency & Backup'
+        };
+
+        let bodyHtml = '';
+        if (settingsView === 'menu') {
+          bodyHtml = `
+            <button class="set-menu-btn" data-set-nav="dashboard" type="button">Dashboard Setup</button>
+            <button class="set-menu-btn" data-set-nav="categories" type="button">Categories</button>
+            <button class="set-menu-btn" data-set-nav="accounts" type="button">Accounts</button>
+            <button class="set-menu-btn" data-set-nav="currency" type="button">Currency & Backup</button>
+          `;
+        } else if (settingsView === 'dashboard') {
+          bodyHtml = `
+            <div class="card">
+              <div class="set-row"><div class="set-row-left"><span class="pinned-tag">Pinned</span><span>Net Worth Card</span></div><input type="checkbox" id="togNW" ${state.settings.showNetWorth ? 'checked' : ''} /></div>
+              <div class="set-row"><div class="set-row-left"><span class="pinned-tag">Pinned</span><span>Income / Expense / Cashflow</span></div><input type="checkbox" id="togStats" ${state.settings.showStats ? 'checked' : ''} /></div>
+              <div style="height:1px;background:var(--border);margin:10px 0;"></div>
+              <div id="setWidgetList">
+                ${state.settings.dashboardOrder.map(id => {
+                  const meta = DEFAULT_WIDGETS.find(w => w.id === id);
+                  if (!meta) return '';
+                  return `<div class="set-row" data-set-widget-id="${id}"><div class="set-row-left"><span class="drag-handle" data-drag-handle>⋮⋮</span><span>${meta.label}</span></div><input type="checkbox" data-tog-widget="${id}" ${state.settings.showWidgets[id] !== false ? 'checked' : ''} /></div>`;
+                }).join('')}
+              </div>
+            </div>`;
+        } else if (settingsView === 'categories') {
+          bodyHtml = `
+            <div class="card">
+              ${renderCatGroup('expense', 'Expenses', 'text-red')}
+              ${renderCatGroup('income', 'Income', 'text-green')}
+            </div>`;
+        } else if (settingsView === 'accounts') {
+          bodyHtml = `
+            <div class="card">
+              ${['asset', 'liability'].map(accType => {
+                const list = state.settings.accountSubtypes?.[accType] || DEFAULT_SUBTYPES[accType];
+                const typeLabel = accType === 'asset' ? 'Assets' : 'Liabilities';
+                const typeColor = accType === 'asset' ? 'text-green' : 'text-red';
+                return `
+                  <div style="margin-bottom:12px;">
+                    <div style="font-size:12px;font-weight:700;margin-bottom:6px;" class="${typeColor}">${typeLabel}</div>
+                    <div id="setAccTypeList_${accType}">
+                      ${list.map((st, idx) => {
+                        const accsInType = state.accounts.filter(a => a.type === accType && (a.subtype || (accType === 'liability' ? 'Other Liability' : 'Other Asset')) === st);
+                        return `
+                          <div class="set-row" data-acc-type-id="${escapeHTML(st)}" style="flex-direction:column;align-items:stretch;gap:8px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                              <div class="set-row-left">
+                                <span class="drag-handle" data-drag-handle title="Drag to reorder account type">⋮⋮</span>
+                                <span>${escapeHTML(st)}</span>
+                              </div>
+                              <button type="button" class="btn btn-sm btn-danger" data-del-sub="${accType}" data-sub-idx="${idx}" title="Remove account type" style="padding:4px 8px;font-size:11px;">✕</button>
+                            </div>
+                            ${accsInType.length ? `
+                              <div id="setAccList_${accType}_${idx}" style="padding-left:10px;border-left:2px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+                                ${accsInType.map(a => `
+                                  <div class="set-row" data-acc-item-id="${escapeHTML(a.id)}" style="margin-bottom:0;background:var(--surface);">
+                                    <div class="set-row-left">
+                                      <span class="drag-handle" data-drag-handle title="Drag to reorder account">⋮⋮</span>
+                                      <span style="font-size:12px;">${escapeHTML(a.name)}${a.closed ? ' <span class="pinned-tag">Closed</span>' : ''}</span>
+                                    </div>
+                                    <button type="button" class="btn btn-sm" data-set-edit-acc="${escapeHTML(a.id)}" style="padding:4px 8px;font-size:11px;">Edit</button>
+                                  </div>
+                                `).join('')}
+                              </div>
+                            ` : `<div class="card-sub" style="padding-left:10px;">No accounts in this type</div>`}
+                          </div>`;
+                      }).join('')}
+                    </div>
+                  </div>`;
+              }).join('')}
+              <div class="field-row" style="grid-template-columns:115px 1fr;margin-bottom:8px;"><select class="select" id="newSubType"><option value="asset">Asset</option><option value="liability">Liability</option></select><input class="input" id="newSubName" placeholder="Type name" /></div>
+              <button class="btn btn-sm btn-block" id="addSubBtn" type="button">+ Add Account Type</button>
+            </div>`;
+        } else if (settingsView === 'currency') {
+          bodyHtml = `
+            <div class="card">
+              <div class="field"><label>Currency Symbol</label><input class="input" id="setCur" value="${escapeHTML(state.settings.currency)}" /></div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <button class="btn btn-block" id="setExport" type="button">Export JSON Backup</button>
+                <button class="btn btn-block" id="setImport" type="button">Import JSON Backup</button>
+                <button class="btn btn-danger btn-block" id="setClearDemo" type="button">Clear Demo Data</button>
+              </div>
+            </div>`;
+        }
+
         document.getElementById('modalRoot').innerHTML = `
           <div class="drawer-overlay" id="setOverlay">
             <div class="drawer">
-              <div class="modal-head"><div class="modal-title">Settings</div><button class="icon-btn" id="closeSet" type="button">✕</button></div>
-              <div class="card" style="margin-bottom:14px;">
-                <div class="card-title" style="margin-bottom:6px;">Category Types & Categories</div>
-                <div class="card-sub" style="margin-bottom:12px;">Every category type and category automatically gets its own budget.</div>
-                ${renderCatGroup('expense', 'Expenses', 'text-red')}
-                ${renderCatGroup('income', 'Income', 'text-green')}
-              </div>
-              <div class="card" style="margin-bottom:14px;">
-                <div class="card-title" style="margin-bottom:10px;">Dashboard Sections</div>
-                <div class="set-row"><div class="set-row-left"><span class="pinned-tag">Pinned</span><span>Net Worth Card</span></div><input type="checkbox" id="togNW" ${state.settings.showNetWorth ? 'checked' : ''} /></div>
-                <div class="set-row"><div class="set-row-left"><span class="pinned-tag">Pinned</span><span>Income / Expense / Cashflow</span></div><input type="checkbox" id="togStats" ${state.settings.showStats ? 'checked' : ''} /></div>
-                <div style="height:1px;background:var(--border);margin:10px 0;"></div>
-                <div id="setWidgetList">
-                  ${state.settings.dashboardOrder.map(id => {
-                    const meta = DEFAULT_WIDGETS.find(w => w.id === id);
-                    if (!meta) return '';
-                    return `<div class="set-row" data-set-widget-id="${id}"><div class="set-row-left"><span class="drag-handle" data-drag-handle>⋮⋮</span><span>${meta.label}</span></div><input type="checkbox" data-tog-widget="${id}" ${state.settings.showWidgets[id] !== false ? 'checked' : ''} /></div>`;
-                  }).join('')}
+              <div class="modal-head">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  ${settingsView !== 'menu' ? `<button class="icon-btn" id="backSetMenu" type="button" title="Back">←</button>` : ''}
+                  <div class="modal-title">${titles[settingsView]}</div>
                 </div>
+                <button class="icon-btn" id="closeSet" type="button">✕</button>
               </div>
-              <div class="card" style="margin-bottom:14px;">
-                <div class="card-title" style="margin-bottom:6px;">Accounts Setup</div>
-                <div class="card-sub" style="margin-bottom:12px;">Drag handles (⋮⋮) to reorder account types and accounts.</div>
-                ${['asset', 'liability'].map(accType => {
-                  const list = state.settings.accountSubtypes?.[accType] || DEFAULT_SUBTYPES[accType];
-                  const typeLabel = accType === 'asset' ? 'Assets' : 'Liabilities';
-                  const typeColor = accType === 'asset' ? 'text-green' : 'text-red';
-                  return `
-                    <div style="margin-bottom:12px;">
-                      <div style="font-size:12px;font-weight:700;margin-bottom:6px;" class="${typeColor}">${typeLabel}</div>
-                      <div id="setAccTypeList_${accType}">
-                        ${list.map((st, idx) => {
-                          const accsInType = state.accounts.filter(a => a.type === accType && (a.subtype || (accType === 'liability' ? 'Other Liability' : 'Other Asset')) === st);
-                          return `
-                            <div class="set-row" data-acc-type-id="${escapeHTML(st)}" style="flex-direction:column;align-items:stretch;gap:8px;">
-                              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                                <div class="set-row-left">
-                                  <span class="drag-handle" data-drag-handle title="Drag to reorder account type">⋮⋮</span>
-                                  <span>${escapeHTML(st)}</span>
-                                </div>
-                                <button type="button" class="btn btn-sm btn-danger" data-del-sub="${accType}" data-sub-idx="${idx}" title="Remove account type" style="padding:4px 8px;font-size:11px;">✕</button>
-                              </div>
-                              ${accsInType.length ? `
-                                <div id="setAccList_${accType}_${idx}" style="padding-left:10px;border-left:2px solid var(--border);display:flex;flex-direction:column;gap:6px;">
-                                  ${accsInType.map(a => `
-                                    <div class="set-row" data-acc-item-id="${escapeHTML(a.id)}" style="margin-bottom:0;background:var(--surface);">
-                                      <div class="set-row-left">
-                                        <span class="drag-handle" data-drag-handle title="Drag to reorder account">⋮⋮</span>
-                                        <span style="font-size:12px;">${escapeHTML(a.name)}${a.closed ? ' <span class="pinned-tag">Closed</span>' : ''}</span>
-                                      </div>
-                                      <button type="button" class="btn btn-sm" data-set-edit-acc="${escapeHTML(a.id)}" style="padding:4px 8px;font-size:11px;">Edit</button>
-                                    </div>
-                                  `).join('')}
-                                </div>
-                              ` : `<div class="card-sub" style="padding-left:10px;">No accounts in this type</div>`}
-                            </div>`;
-                        }).join('')}
-                      </div>
-                    </div>`;
-                }).join('')}
-                <div class="field-row" style="margin-bottom:8px;"><select class="select" id="newSubType"><option value="asset">Asset</option><option value="liability">Liability</option></select><input class="input" id="newSubName" placeholder="Account type name" /></div>
-                <button class="btn btn-sm btn-block" id="addSubBtn" type="button">+ Add Account Type</button>
-              </div>
-              <div class="card">
-                <div class="card-title" style="margin-bottom:10px;">Currency & Backup</div>
-                <div class="field"><label>Currency Symbol</label><input class="input" id="setCur" value="${escapeHTML(state.settings.currency)}" /></div>
-                <div style="display:flex;flex-direction:column;gap:8px;">
-                  <button class="btn btn-block" id="setExport" type="button">Export JSON Backup</button>
-                  <button class="btn btn-block" id="setImport" type="button">Import JSON Backup</button>
-                  <button class="btn btn-danger btn-block" id="setClearDemo" type="button">Clear Demo Data</button>
-                </div>
-              </div>
+              ${bodyHtml}
             </div>
           </div>`;
 
         document.getElementById('closeSet').onclick = () => closeSettings(false);
+        document.getElementById('backSetMenu')?.addEventListener('click', () => { settingsView = 'menu'; renderDrawer(); });
         document.getElementById('setOverlay').onclick = e => { if (e.target.id === 'setOverlay') closeSettings(false); };
+        document.querySelectorAll('[data-set-nav]').forEach(btn => {
+          btn.onclick = () => { settingsView = btn.dataset.setNav; renderDrawer(); };
+        });
+
         document.querySelectorAll('[data-set-add-parent]').forEach(b => b.onclick = () => openCategoryModal({ type: b.dataset.setAddParent, parentId: null, onDone: renderDrawer }));
-        document.querySelectorAll('[data-set-add-sub]').forEach(b => b.onclick = () => openCategoryModal({ type: b.dataset.setSubType, parentId: b.dataset.setAddSub, onDone: renderDrawer }));
-        document.querySelectorAll('[data-set-del-cat]').forEach(b => b.onclick = () => confirmDeleteCategory(b.dataset.setDelCat, renderDrawer));
-        document.getElementById('togNW').onchange = e => { state.settings.showNetWorth = e.target.checked; saveState(); render(); };
-        document.getElementById('togStats').onchange = e => { state.settings.showStats = e.target.checked; saveState(); render(); };
+        document.querySelectorAll('[data-set-add-sub]').forEach(b => b.onclick = e => { e.stopPropagation(); openCategoryModal({ type: b.dataset.setSubType, parentId: b.dataset.setAddSub, onDone: renderDrawer }); });
+        document.querySelectorAll('[data-set-del-cat]').forEach(b => b.onclick = e => { e.stopPropagation(); confirmDeleteCategory(b.dataset.setDelCat, renderDrawer); });
+        document.querySelectorAll('[data-set-edit-parent]').forEach(el => {
+          attachLongPress(
+            el,
+            () => openEditCategoryModal(el.dataset.setEditParent, renderDrawer),
+            e => {
+              if (e.target.closest('button') || e.target.closest('[data-set-edit-cat]')) return;
+              openEditCategoryModal(el.dataset.setEditParent, renderDrawer);
+            }
+          );
+        });
+        document.querySelectorAll('[data-set-edit-cat]').forEach(el => {
+          attachLongPress(
+            el,
+            () => openEditCategoryModal(el.dataset.setEditCat, renderDrawer),
+            e => {
+              if (e.target.closest('button')) return;
+              openEditCategoryModal(el.dataset.setEditCat, renderDrawer);
+            }
+          );
+        });
+        document.getElementById('togNW')?.addEventListener('change', e => { state.settings.showNetWorth = e.target.checked; saveState(); render(); });
+        document.getElementById('togStats')?.addEventListener('change', e => { state.settings.showStats = e.target.checked; saveState(); render(); });
         document.querySelectorAll('[data-tog-widget]').forEach(cb => cb.onchange = () => { state.settings.showWidgets[cb.dataset.togWidget] = cb.checked; saveState(); render(); });
-        document.getElementById('setCur').oninput = e => { state.settings.currency = e.target.value || '₱'; saveState(); render(); };
-        document.getElementById('setExport').onclick = exportJSON;
-        document.getElementById('setImport').onclick = importJSON;
-        document.getElementById('setClearDemo').onclick = () => { closeSettings(false); confirmClearDemo(); };
-        document.getElementById('addSubBtn').onclick = () => {
+        document.getElementById('setCur')?.addEventListener('input', e => { state.settings.currency = e.target.value || '₱'; saveState(); render(); });
+        document.getElementById('setExport')?.addEventListener('click', exportJSON);
+        document.getElementById('setImport')?.addEventListener('click', importJSON);
+        document.getElementById('setClearDemo')?.addEventListener('click', () => { closeSettings(false); confirmClearDemo(); });
+        document.getElementById('addSubBtn')?.addEventListener('click', () => {
           const type = document.getElementById('newSubType').value;
           const name = document.getElementById('newSubName').value.trim();
           if (!name) return;
           const list = state.settings.accountSubtypes[type];
-          if (!list.some(x => x.toLowerCase() === name.toLowerCase())) { list.push(name); saveState(); }
+          if (!list.some(x => x.toLowerCase() === name.toLowerCase())) { list.push(name); saveState(); render(); }
           renderDrawer();
-        };
+        });
         document.querySelectorAll('[data-del-sub]').forEach(btn => {
           btn.onclick = () => {
-            const list = state.settings.accountSubtypes[btn.dataset.delSub];
+            const type = btn.dataset.delSub, idx = Number(btn.dataset.subIdx), list = state.settings.accountSubtypes[type];
             if (list.length <= 1) return;
-            list.splice(Number(btn.dataset.subIdx), 1); saveState(); renderDrawer(); render();
+            list.splice(idx, 1); saveState(); render(); renderDrawer();
           };
         });
         document.querySelectorAll('[data-set-edit-acc]').forEach(btn => {
@@ -2416,6 +2661,18 @@
         });
         ['asset', 'liability'].forEach(accType => {
           const listEl = document.getElementById(`setAccTypeList_${accType}`);
+          if (listEl) {
+            listEl.querySelectorAll(':scope > [data-acc-type-id]').forEach(el => {
+              attachLongPress(
+                el,
+                () => openEditAccountTypeModal(accType, el.dataset.accTypeId, renderDrawer),
+                e => {
+                  if (e.target.closest('button') || e.target.closest('[data-drag-handle]') || e.target.closest('[data-acc-item-id]')) return;
+                  openEditAccountTypeModal(accType, el.dataset.accTypeId, renderDrawer);
+                }
+              );
+            });
+          }
           attachPointerSort(listEl, '[data-acc-type-id]', () => {
             state.settings.accountSubtypes[accType] = [...listEl.querySelectorAll(':scope > [data-acc-type-id]')].map(el => el.dataset.accTypeId);
             saveState(); render();
@@ -2444,6 +2701,9 @@
         if (document.getElementById('subModalRoot')?.innerHTML.trim()) {
           closeSubModal();
           history.pushState({ coinledgerSettings: true }, '');
+          return;
+        }
+        if (window.__settingsBackHandler && window.__settingsBackHandler()) {
           return;
         }
         settingsHistoryActive = false;
