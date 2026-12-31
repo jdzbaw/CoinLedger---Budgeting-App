@@ -2710,7 +2710,7 @@
                 <button class="btn btn-block" id="setImport" type="button">Import JSON Backup</button>
                 <button class="btn btn-block" id="setLoadDemo" type="button">Load 12-Month Demo</button>
                 <button class="btn btn-danger btn-block" id="setClearDemo" type="button">Clear Demo Data</button>
-                <button class="btn btn-danger btn-block" id="setDeleteAll" type="button">Delete All Data</button>
+                <button class="btn btn-danger btn-block" id="setResetDefault" type="button">Reset to Default</button>
               </div>
             </div>`;
         }
@@ -2766,7 +2766,7 @@
         document.getElementById('setImport')?.addEventListener('click', importJSON);
         document.getElementById('setLoadDemo')?.addEventListener('click', () => confirmLoadDemo(renderDrawer));
         document.getElementById('setClearDemo')?.addEventListener('click', () => { closeSettings(false); confirmClearDemo(); });
-        document.getElementById('setDeleteAll')?.addEventListener('click', () => confirmDeleteAllData(renderDrawer));
+        document.getElementById('setResetDefault')?.addEventListener('click', () => confirmResetToDefault(renderDrawer));
         document.getElementById('addSubBtn')?.addEventListener('click', () => {
           const type = document.getElementById('newSubType').value;
           const name = document.getElementById('newSubName').value.trim();
@@ -2910,36 +2910,22 @@
       };
     }
 
-    function confirmDeleteAllData(onDone = null) {
+    function confirmResetToDefault(onDone = null) {
       const targetRoot = onDone ? document.getElementById('subModalRoot') : document.getElementById('modalRoot');
       const closeSelf = onDone ? closeSubModal : closeModal;
       targetRoot.innerHTML = `
-        <div class="overlay center" id="delAllOverlay" style="z-index:${onDone ? 130 : 100};">
+        <div class="overlay center" id="resetDefOverlay" style="z-index:${onDone ? 130 : 100};">
           <div class="modal" style="max-width:340px;">
-            <div class="modal-title" style="margin-bottom:8px;">Delete All Data?</div>
-            <div class="card-sub" style="margin-bottom:14px;">This permanently deletes <strong>all</strong> transactions, accounts, categories, budgets, reminders, and custom settings from this device.</div>
-            <div style="display:flex;gap:8px;"><button class="btn btn-block" id="delAllCancel" type="button">Cancel</button><button class="btn btn-danger btn-block" id="delAllOk" type="button">Delete Everything</button></div>
+            <div class="modal-title" style="margin-bottom:8px;">Reset to Default?</div>
+            <div class="card-sub" style="margin-bottom:14px;">Warning: This will <strong>delete everything</strong> and restore all default settings, categories, accounts, and data.</div>
+            <div style="display:flex;gap:8px;"><button class="btn btn-block" id="resetDefCancel" type="button">Cancel</button><button class="btn btn-danger btn-block" id="resetDefOk" type="button">Reset</button></div>
           </div>
         </div>`;
-      document.getElementById('delAllCancel').onclick = closeSelf;
-      document.getElementById('delAllOverlay').onclick = e => { if (e.target.id === 'delAllOverlay') closeSelf(); };
-      document.getElementById('delAllOk').onclick = () => {
-        const cur = state.settings.currency || '₱';
+      document.getElementById('resetDefCancel').onclick = closeSelf;
+      document.getElementById('resetDefOverlay').onclick = e => { if (e.target.id === 'resetDefOverlay') closeSelf(); };
+      document.getElementById('resetDefOk').onclick = () => {
         localStorage.removeItem(STORAGE_KEY);
-        const defSettings = buildDefaultSettings();
-        defSettings.currency = cur;
-        state = {
-          tab: 'dashboard',
-          selectedYM: CURRENT_YM,
-          txFilter: 'all',
-          txSearch: '',
-          settings: defSettings,
-          accounts: [],
-          categories: [],
-          budgets: {},
-          transactions: [],
-          reminders: []
-        };
+        state = buildSampleData();
         saveState();
         closeSelf();
         render();
