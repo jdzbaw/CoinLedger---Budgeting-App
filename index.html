@@ -63,6 +63,14 @@
     .brand-logo { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
     .brand-title { font-size: 16px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
     .header-actions { display: flex; align-items: center; gap: 8px; }
+    .demo-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(56, 189, 248, 0.12);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 8px 16px; font-size: 12px; color: var(--text);
+    }
+    .demo-banner-text { font-weight: 600; color: var(--blue); min-width: 0; }
+    .demo-banner-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .month-pill {
       display: flex; align-items: center; gap: 8px;
       background: var(--surface); border: 1px solid var(--border);
@@ -485,6 +493,7 @@
         <button class="icon-btn" id="openSettingsBtn" type="button" title="Settings">⚙</button>
       </div>
     </header>
+    <div id="demoBannerRoot"></div>
 
     <main class="main" id="mainContent"></main>
   </div>
@@ -583,12 +592,57 @@
       };
     }
 
+    function buildDefaultState() {
+      return {
+        tab: 'dashboard',
+        selectedYM: CURRENT_YM,
+        txFilter: 'all',
+        txSearch: '',
+        isDemo: false,
+        demoBannerDismissed: false,
+        settings: buildDefaultSettings(),
+        accounts: [
+          { id: 'acc_cash', name: 'Cash Wallet', type: 'asset', subtype: 'Cash', initialBalance: 0, closed: false },
+          { id: 'acc_bank', name: 'BPI Savings', type: 'asset', subtype: 'Savings', initialBalance: 0, closed: false },
+          { id: 'acc_gcash', name: 'GCash', type: 'asset', subtype: 'E-Wallet', initialBalance: 0, closed: false },
+          { id: 'acc_cc', name: 'BDO Credit Card', type: 'liability', subtype: 'Credit Card', initialBalance: 0, closed: false },
+          { id: 'acc_loan', name: 'Personal Loan', type: 'liability', subtype: 'Personal Loan', initialBalance: 0, closed: false }
+        ],
+        categories: [
+          { id: 'cat_car', name: 'Car', icon: '🚗', color: '#fb7185', type: 'expense', parentId: null },
+          { id: 'cat_trans', name: 'Fuel', icon: '⛽', color: '#38bdf8', type: 'expense', parentId: 'cat_car' },
+          { id: 'cat_maint', name: 'Maintenance', icon: '🛠️', color: '#f59e0b', type: 'expense', parentId: 'cat_car' },
+
+          { id: 'cat_ent', name: 'Entertainment', icon: '🎬', color: '#a855f7', type: 'expense', parentId: null },
+          { id: 'cat_food', name: 'Food & Dining', icon: '🍜', color: '#fb7185', type: 'expense', parentId: 'cat_ent' },
+          { id: 'cat_movies', name: 'Movies', icon: '🍿', color: '#f43f5e', type: 'expense', parentId: 'cat_ent' },
+          { id: 'cat_shop', name: 'Shopping', icon: '🛍️', color: '#a855f7', type: 'expense', parentId: 'cat_ent' },
+
+          { id: 'cat_house', name: 'Household', icon: '🏠', color: '#10b981', type: 'expense', parentId: null },
+          { id: 'cat_groc', name: 'Groceries', icon: '🛒', color: '#10b981', type: 'expense', parentId: 'cat_house' },
+          { id: 'cat_bills', name: 'Bills & Utilities', icon: '⚡', color: '#f59e0b', type: 'expense', parentId: 'cat_house' },
+
+          { id: 'cat_emp', name: 'Employer', icon: '💼', color: '#10b981', type: 'income', parentId: null },
+          { id: 'cat_sal', name: 'Salary', icon: '🏦', color: '#10b981', type: 'income', parentId: 'cat_emp' },
+          { id: 'cat_bonus', name: 'Bonus', icon: '🎉', color: '#34d399', type: 'income', parentId: 'cat_emp' },
+
+          { id: 'cat_inc_other', name: 'Others', icon: '✨', color: '#38bdf8', type: 'income', parentId: null },
+          { id: 'cat_other', name: 'Other Income', icon: '💻', color: '#38bdf8', type: 'income', parentId: 'cat_inc_other' }
+        ],
+        budgets: {},
+        transactions: [],
+        reminders: []
+      };
+    }
+
     function buildSampleData() {
       return {
         tab: 'dashboard',
         selectedYM: CURRENT_YM,
         txFilter: 'all',
         txSearch: '',
+        isDemo: true,
+        demoBannerDismissed: false,
         settings: buildDefaultSettings(),
         accounts: [
           { id: 'acc_cash', name: 'Cash Wallet', type: 'asset', subtype: 'Cash', initialBalance: 15000, closed: false },
@@ -1455,14 +1509,38 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-sm" id="accExportBtn" type="button">Export JSON</button>
             <button class="btn btn-sm" id="accImportBtn" type="button">Import JSON</button>
-            <button class="btn btn-sm btn-danger" id="accClearDemoBtn" type="button">Clear Data</button>
+            ${state.isDemo ? `<button class="btn btn-sm btn-danger" id="accClearDemoBtn" type="button">Clear Demo Data</button>` : ''}
           </div>
         </section>`;
+    }
+
+    function renderDemoBanner() {
+      const root = document.getElementById('demoBannerRoot');
+      if (!root) return;
+      if (!state.isDemo || state.demoBannerDismissed) {
+        root.innerHTML = '';
+        return;
+      }
+      root.innerHTML = `
+        <div class="demo-banner">
+          <div class="demo-banner-text">You are viewing the demo data.</div>
+          <div class="demo-banner-actions">
+            <button class="btn btn-sm btn-danger" id="bannerClearDemoBtn" type="button" style="padding:5px 10px;font-size:11px;">Clear Demo</button>
+            <button class="icon-btn" id="bannerCloseBtn" type="button" title="Dismiss banner" style="width:26px;height:26px;font-size:12px;">✕</button>
+          </div>
+        </div>`;
+      document.getElementById('bannerClearDemoBtn')?.addEventListener('click', () => confirmClearDemo());
+      document.getElementById('bannerCloseBtn')?.addEventListener('click', () => {
+        state.demoBannerDismissed = true;
+        saveState();
+        renderDemoBanner();
+      });
     }
 
     function render() {
       document.getElementById('monthLabel').textContent = formatMonth(state.selectedYM);
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+      renderDemoBanner();
       const main = document.getElementById('mainContent');
       main.classList.remove('tab-enter');
       void main.offsetWidth;
@@ -2709,7 +2787,7 @@
                 <button class="btn btn-block" id="setExport" type="button">Export JSON Backup</button>
                 <button class="btn btn-block" id="setImport" type="button">Import JSON Backup</button>
                 <button class="btn btn-block" id="setLoadDemo" type="button">Load 12-Month Demo</button>
-                <button class="btn btn-danger btn-block" id="setClearDemo" type="button">Clear Demo Data</button>
+                ${state.isDemo ? `<button class="btn btn-danger btn-block" id="setClearDemo" type="button">Clear Demo Data</button>` : ''}
                 <button class="btn btn-danger btn-block" id="setResetDefault" type="button">Reset to Default</button>
               </div>
             </div>`;
@@ -2765,7 +2843,7 @@
         document.getElementById('setExport')?.addEventListener('click', exportJSON);
         document.getElementById('setImport')?.addEventListener('click', importJSON);
         document.getElementById('setLoadDemo')?.addEventListener('click', () => confirmLoadDemo(renderDrawer));
-        document.getElementById('setClearDemo')?.addEventListener('click', () => { closeSettings(false); confirmClearDemo(); });
+        document.getElementById('setClearDemo')?.addEventListener('click', () => confirmClearDemo(renderDrawer));
         document.getElementById('setResetDefault')?.addEventListener('click', () => confirmResetToDefault(renderDrawer));
         document.getElementById('addSubBtn')?.addEventListener('click', () => {
           const type = document.getElementById('newSubType').value;
@@ -2883,6 +2961,8 @@
         const cur = state.settings.currency || '₱';
         state = buildSampleData();
         state.settings.currency = cur;
+        state.isDemo = true;
+        state.demoBannerDismissed = false;
         saveState();
         closeSelf();
         render();
@@ -2890,23 +2970,28 @@
       };
     }
 
-    function confirmClearDemo() {
-      document.getElementById('modalRoot').innerHTML = `
-        <div class="overlay center" id="clrOverlay">
+    function confirmClearDemo(onDone = null) {
+      const targetRoot = onDone ? document.getElementById('subModalRoot') : document.getElementById('modalRoot');
+      const closeSelf = onDone ? closeSubModal : closeModal;
+      targetRoot.innerHTML = `
+        <div class="overlay center" id="clrOverlay" style="z-index:${onDone ? 130 : 100};">
           <div class="modal" style="max-width:340px;">
             <div class="modal-title" style="margin-bottom:8px;">Clear Demo Data?</div>
-            <div class="card-sub" style="margin-bottom:14px;">This removes all sample transactions, reminders, and budgets, and resets to a clean Cash Wallet (₱0).</div>
-            <div style="display:flex;gap:8px;"><button class="btn btn-block" id="clrCancel" type="button">Cancel</button><button class="btn btn-danger btn-block" id="clrOk" type="button">Clear All</button></div>
+            <div class="card-sub" style="margin-bottom:14px;">This removes all sample transactions, reminders, and budgets, and restores the clean default accounts and categories.</div>
+            <div style="display:flex;gap:8px;"><button class="btn btn-block" id="clrCancel" type="button">Cancel</button><button class="btn btn-danger btn-block" id="clrOk" type="button">Clear Demo</button></div>
           </div>
         </div>`;
-      document.getElementById('clrCancel').onclick = closeModal;
-      document.getElementById('clrOverlay').onclick = e => { if (e.target.id === 'clrOverlay') closeModal(); };
+      document.getElementById('clrCancel').onclick = closeSelf;
+      document.getElementById('clrOverlay').onclick = e => { if (e.target.id === 'clrOverlay') closeSelf(); };
       document.getElementById('clrOk').onclick = () => {
-        state.transactions = [];
-        state.reminders = [];
-        state.budgets = {};
-        state.accounts = [{ id: 'acc_cash', name: 'Cash Wallet', type: 'asset', subtype: 'Cash', initialBalance: 0, closed: false }];
-        saveState(); closeModal(); render();
+        const cur = state.settings.currency || '₱';
+        state = buildDefaultState();
+        state.settings.currency = cur;
+        state.isDemo = false;
+        saveState();
+        closeSelf();
+        render();
+        if (onDone) onDone();
       };
     }
 
@@ -2917,7 +3002,7 @@
         <div class="overlay center" id="resetDefOverlay" style="z-index:${onDone ? 130 : 100};">
           <div class="modal" style="max-width:340px;">
             <div class="modal-title" style="margin-bottom:8px;">Reset to Default?</div>
-            <div class="card-sub" style="margin-bottom:14px;">Warning: This will <strong>delete everything</strong> and restore all default settings, categories, accounts, and data.</div>
+            <div class="card-sub" style="margin-bottom:14px;">Warning: This will <strong>delete everything</strong> and restore all default settings, categories, and accounts with zero transactions.</div>
             <div style="display:flex;gap:8px;"><button class="btn btn-block" id="resetDefCancel" type="button">Cancel</button><button class="btn btn-danger btn-block" id="resetDefOk" type="button">Reset</button></div>
           </div>
         </div>`;
@@ -2925,7 +3010,7 @@
       document.getElementById('resetDefOverlay').onclick = e => { if (e.target.id === 'resetDefOverlay') closeSelf(); };
       document.getElementById('resetDefOk').onclick = () => {
         localStorage.removeItem(STORAGE_KEY);
-        state = buildSampleData();
+        state = buildDefaultState();
         saveState();
         closeSelf();
         render();
