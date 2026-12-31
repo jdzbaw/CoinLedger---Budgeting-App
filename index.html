@@ -603,9 +603,9 @@
         settings: buildDefaultSettings(),
         accounts: [
           { id: 'acc_cash', name: 'Cash Wallet', type: 'asset', subtype: 'Cash', initialBalance: 0, closed: false },
-          { id: 'acc_bank', name: 'BPI Savings', type: 'asset', subtype: 'Savings', initialBalance: 0, closed: false },
-          { id: 'acc_gcash', name: 'GCash', type: 'asset', subtype: 'E-Wallet', initialBalance: 0, closed: false },
-          { id: 'acc_cc', name: 'BDO Credit Card', type: 'liability', subtype: 'Credit Card', initialBalance: 0, closed: false },
+          { id: 'acc_bank', name: 'Savings Account', type: 'asset', subtype: 'Savings', initialBalance: 0, closed: false },
+          { id: 'acc_gcash', name: 'E-Wallet', type: 'asset', subtype: 'E-Wallet', initialBalance: 0, closed: false },
+          { id: 'acc_cc', name: 'Credit Card', type: 'liability', subtype: 'Credit Card', initialBalance: 0, closed: false },
           { id: 'acc_loan', name: 'Personal Loan', type: 'liability', subtype: 'Personal Loan', initialBalance: 0, closed: false }
         ],
         categories: [
@@ -646,9 +646,9 @@
         settings: buildDefaultSettings(),
         accounts: [
           { id: 'acc_cash', name: 'Cash Wallet', type: 'asset', subtype: 'Cash', initialBalance: 15000, closed: false },
-          { id: 'acc_bank', name: 'BPI Savings', type: 'asset', subtype: 'Savings', initialBalance: 120000, closed: false },
-          { id: 'acc_gcash', name: 'GCash', type: 'asset', subtype: 'E-Wallet', initialBalance: 25000, closed: false },
-          { id: 'acc_cc', name: 'BDO Credit Card', type: 'liability', subtype: 'Credit Card', initialBalance: 14500, closed: false },
+          { id: 'acc_bank', name: 'Savings Account', type: 'asset', subtype: 'Savings', initialBalance: 120000, closed: false },
+          { id: 'acc_gcash', name: 'E-Wallet', type: 'asset', subtype: 'E-Wallet', initialBalance: 25000, closed: false },
+          { id: 'acc_cc', name: 'Credit Card', type: 'liability', subtype: 'Credit Card', initialBalance: 14500, closed: false },
           { id: 'acc_loan', name: 'Personal Loan', type: 'liability', subtype: 'Personal Loan', initialBalance: 35000, closed: false }
         ],
         categories: [
@@ -701,8 +701,8 @@
             ];
             if (maxDay >= 20) rows.push({ id: `t_m${mIdx}_shop`, type: 'expense', date: d(20), amount: 1200 + ((mIdx * 310) % 1800), payee: mIdx % 2 === 0 ? 'Shopee' : 'Uniqlo', categoryId: 'cat_shop', accountId: 'acc_cc', toAccountId: '', label: 'Shopping', notes: '' });
             if (maxDay >= 22 && mIdx % 3 === 1) rows.push({ id: `t_m${mIdx}_inc2`, type: 'income', date: d(22), amount: 4500 + (mIdx * 250), payee: 'Freelance / Bonus', categoryId: 'cat_other', accountId: 'acc_bank', toAccountId: '', label: 'Side Gig', notes: '' });
-            if (maxDay >= 24) rows.push({ id: `t_m${mIdx}_pay`, type: 'transfer', date: d(24), amount: 3500 + (mIdx % 3) * 1000, payee: 'BDO CC Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' });
-            if (maxDay >= 2) rows.push({ id: `t_m${mIdx}_topup`, type: 'transfer', date: d(2), amount: 8000, payee: 'GCash Cash-In', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_gcash', label: 'Top-Up', notes: '' });
+            if (maxDay >= 24) rows.push({ id: `t_m${mIdx}_pay`, type: 'transfer', date: d(24), amount: 3500 + (mIdx % 3) * 1000, payee: 'Credit Card Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' });
+            if (maxDay >= 2) rows.push({ id: `t_m${mIdx}_topup`, type: 'transfer', date: d(2), amount: 8000, payee: 'E-Wallet Cash-In', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_gcash', label: 'Top-Up', notes: '' });
             if (maxDay >= 26) rows.push({ id: `t_m${mIdx}_mov`, type: 'expense', date: d(26), amount: 480 + ((mIdx * 75) % 400), payee: 'SM Cinema', categoryId: 'cat_movies', accountId: 'acc_cash', toAccountId: '', label: 'Movies', notes: '' });
             return rows;
           }).flat(),
@@ -722,7 +722,7 @@
             const p = dailyPresets[idx];
             return { id: `t_d7_${idx}`, type: 'expense', date: iso, amount: p.amount, payee: p.payee, categoryId: p.categoryId, accountId: p.accountId, toAccountId: '', label: p.label, notes: '' };
           }),
-          { id: 't5', type: 'transfer', date: TODAY_ISO, amount: 2000, payee: 'BDO CC Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' }
+          { id: 't5', type: 'transfer', date: TODAY_ISO, amount: 2000, payee: 'Credit Card Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' }
         ],
         reminders: [
           { id: 'r1', title: 'Internet Fiber', amount: 1699, dueDate: `${CURRENT_YM}-28`, categoryId: 'cat_bills', accountId: 'acc_bank', autoLog: true, paid: false },
