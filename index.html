@@ -648,6 +648,7 @@
             if (maxDay >= 20) rows.push({ id: `t_m${mIdx}_shop`, type: 'expense', date: d(20), amount: 1200 + ((mIdx * 310) % 1800), payee: mIdx % 2 === 0 ? 'Shopee' : 'Uniqlo', categoryId: 'cat_shop', accountId: 'acc_cc', toAccountId: '', label: 'Shopping', notes: '' });
             if (maxDay >= 22 && mIdx % 3 === 1) rows.push({ id: `t_m${mIdx}_inc2`, type: 'income', date: d(22), amount: 4500 + (mIdx * 250), payee: 'Freelance / Bonus', categoryId: 'cat_other', accountId: 'acc_bank', toAccountId: '', label: 'Side Gig', notes: '' });
             if (maxDay >= 24) rows.push({ id: `t_m${mIdx}_pay`, type: 'transfer', date: d(24), amount: 3500 + (mIdx % 3) * 1000, payee: 'BDO CC Payment', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_cc', label: 'Payment', notes: '' });
+            if (maxDay >= 2) rows.push({ id: `t_m${mIdx}_topup`, type: 'transfer', date: d(2), amount: 8000, payee: 'GCash Cash-In', categoryId: '', accountId: 'acc_bank', toAccountId: 'acc_gcash', label: 'Top-Up', notes: '' });
             if (maxDay >= 26) rows.push({ id: `t_m${mIdx}_mov`, type: 'expense', date: d(26), amount: 480 + ((mIdx * 75) % 400), payee: 'SM Cinema', categoryId: 'cat_movies', accountId: 'acc_cash', toAccountId: '', label: 'Movies', notes: '' });
             return rows;
           }).flat(),
@@ -756,86 +757,77 @@
       return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     }
 
-    function getAccount(id) { return state.accounts.find(a => a.id === id); }
-    function getCategory(id) { return state.categories.find(c => c.id === id); }
-    function getChildren(catId) { return state.categories.filter(c => c.parentId === catId); }
-
-    function getCategoryPath(catId) {
-      const cat = getCategory(catId);
-      if (!cat) return 'Uncategorized';
-      if (!cat.parentId) return cat.name;
-      const parent = getCategory(cat.parentId);
-      return parent ? `${parent.name} / ${cat.name}` : cat.name;
+    function ordinal(n) {
+      const s = ['th', 'st', 'nd', 'rd'];
+      const v = n % 100;
+      return n + (s[(v - 20) % 10] || s[v] || s[0]);
     }
 
-    function computeActualForCategory(catId, ym = state.selectedYM) {
-      const own = state.transactions
-        .filter(t => t.date?.startsWith(ym) && t.categoryId === catId && (t.type === 'expense' || t.type === 'income' || t.type === 'transfer'))
-        .reduce((s, t) => s + Number(t.amount || 0), 0);
-      const kids = getChildren(catId).reduce((s, ch) => s + computeActualForCategory(ch.id, ym), 0);
-      return own + kids;
-    }
-
-    function computeBudgetForCategory(cat) {
-      const kids = getChildren(cat.id);
-      if (!kids.length) return Number(state.budgets[cat.id] || 0);
-      return kids.reduce((s, ch) => s + computeBudgetForCategory(ch), 0);
-    }
-
-    function getTodayMarkerPct(ym) {
+    function computeRecurringDueDate(ym, dayOfMonth, weekendAdjust = false, weekendDir = 'next') {
       const [y, m] = ym.split('-').map(Number);
       const daysInMonth = new Date(y, m, 0).getDate();
-      if (ym === CURRENT_YM) return Math.min(98, Math.max(4, Math.round((TODAY.getDate() / daysInMonth) * 100)));
-      return ym < CURRENT_YM ? 98 : 0;
+      const clampedDay = Math.min(Math.max(1, Number(dayOfMonth) || 1), daysInMonth);
+      const dt = new Date(y, m - 1, clampedDay);
+      if (weekendAdjust) {
+        const dow = dt.getDay();
+        if (dow === 6) dt.setDate(dt.getDate() + (weekendDir === 'prev' ? -1 : 2));
+        else if (dow === 0) dt.setDate(dt.getDate() + (weekendDir === 'prev' ? -2 : 1));
+      }
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     }
 
-    function renderProgressBar(pct, color, markerPct) {
-      const safePct = Math.min(100, Math.max(0, pct));
-      return `
-        <div class="prog-wrap">
-          <div class="prog-track">
-            <div class="prog-fill" style="width:${safePct}%;background:${color};"></div>
+    function getNextRecurringDueDate(currentIso, dayOfMonth, weekendAdjust, weekendDir) {
+      const nextYm = shiftYM((currentIso || TODAY_ISO).slice(0, 7), 1);
+      return computeRecurringDueDate(nextYm, dayOfMonth, weekendAdjust, weekendDir);
+    }
+
+    function openDayOfMonthPicker(initialDay, onSelect) {
+      const selected = Number(initialDay) || 1;
+      document.getElementById('subModalRoot').innerHTML = `
+        <div class="overlay center" id="domPickerOverlay" style="z-index:130;">
+          <div class="modal" style="max-width:340px;">
+            <div class="modal-head">
+              <div class="modal-title">Every Day of Month</div>
+              <button type="button" class="icon-btn" id="closeDomPicker">✕</button>
+            </div>
+            <div class="cal-grid">
+              ${Array.from({ length: 31 }, (_, i) => {
+                const d = i + 1;
+                return `<button type="button" class="cal-day ${d === selected ? 'selected' : ''}" data-pick-dom="${d}">${d}</button>`;
+              }).join('')}
+            </div>
           </div>
-          ${markerPct > 0 ? `<div class="today-line" style="left:${markerPct}%;"></div><div class="today-label" style="left:${Math.min(92, Math.max(8, markerPct))}%;">TODAY</div>` : ''}
         </div>`;
+      document.getElementById('closeDomPicker').onclick = closeSubModal;
+      document.getElementById('domPickerOverlay').onclick = e => { if (e.target.id === 'domPickerOverlay') closeSubModal(); };
+      document.querySelectorAll('[data-pick-dom]').forEach(btn => {
+        btn.onclick = () => { onSelect(Number(btn.dataset.pickDom)); closeSubModal(); };
+      });
     }
 
-    function computeAccountBalance(accId, upToDate = null) {
-      const acc = getAccount(accId);
-      if (!acc) return 0;
-      let bal = Number(acc.initialBalance) || 0;
-      for (const tx of state.transactions) {
-        if (upToDate && tx.date > upToDate) continue;
-        const amt = Number(tx.amount) || 0;
-        if (acc.type === 'asset') {
-          if (tx.type === 'income' && tx.accountId === accId) bal += amt;
-          if (tx.type === 'expense' && tx.accountId === accId) bal -= amt;
-          if (tx.type === 'transfer') {
-            if (tx.accountId === accId) bal -= amt;
-            if (tx.toAccountId === accId) bal += amt;
-          }
-        } else {
-          if (tx.type === 'expense' && tx.accountId === accId) bal += amt;
-          if (tx.type === 'income' && tx.accountId === accId) bal -= amt;
-          if (tx.type === 'transfer') {
-            if (tx.accountId === accId) bal += amt;
-            if (tx.toAccountId === accId) bal -= amt;
-          }
-        }
-      }
-      return bal;
+    function openCustomOptionPicker(title, options, selectedValue, onSelect) {
+      document.getElementById('subModalRoot').innerHTML = `
+        <div class="overlay center" id="optPickerOverlay" style="z-index:130;">
+          <div class="modal" style="max-width:320px;">
+            <div class="modal-head">
+              <div class="modal-title">${escapeHTML(title)}</div>
+              <button type="button" class="icon-btn" id="closeOptPicker">✕</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${options.map(opt => `
+                <button type="button" class="set-row" style="width:100%;margin-bottom:0;cursor:pointer;border-color:${opt.value === selectedValue ? 'var(--green)' : 'var(--border)'};background:${opt.value === selectedValue ? 'rgba(16,185,129,0.12)' : 'var(--surface-2)'};" data-pick-opt="${escapeHTML(opt.value)}">
+                  <span style="font-size:14px;font-weight:700;color:var(--text);">${escapeHTML(opt.label)}</span>
+                  ${opt.value === selectedValue ? `<span class="text-green" style="font-weight:800;">✓</span>` : ''}
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      document.getElementById('closeOptPicker').onclick = closeSubModal;
+      document.getElementById('optPickerOverlay').onclick = e => { if (e.target.id === 'optPickerOverlay') closeSubModal(); };
+      document.querySelectorAll('[data-pick-opt]').forEach(btn => {
+        btn.onclick = () => { onSelect(btn.dataset.pickOpt); closeSubModal(); };
+      });
     }
-
-    function computeNetWorth(upToDate = null) {
-      let assets = 0, liabilities = 0;
-      for (const acc of state.accounts) {
-        const b = computeAccountBalance(acc.id, upToDate);
-        if (acc.type === 'asset') assets += b;
-        else liabilities += b;
-      }
-      return { assets, liabilities, netWorth: assets - liabilities };
-    }
-
     function processAutoLogReminders() {
       let changed = false;
       for (const r of state.reminders) {
@@ -850,700 +842,153 @@
             categoryId: r.categoryId || (state.categories.find(c => c.type === 'expense' && c.parentId)?.id || ''),
             accountId: r.accountId || (state.accounts.find(a => !a.closed)?.id || ''),
             toAccountId: '',
-            label: 'Auto-deduct',
+            label: r.recurring ? 'Recurring' : 'Auto-deduct',
             notes: 'Auto-logged from reminder'
           });
-          r.paid = true;
+          if (r.recurring) {
+            r.dueDate = getNextRecurringDueDate(r.dueDate, r.dayOfMonth || Number(r.dueDate.slice(8, 10)), r.weekendAdjust, r.weekendDir);
+          } else {
+            r.paid = true;
+          }
           changed = true;
         }
       }
       if (changed) saveState();
     }
 
-    function renderAccountOptions(selectedId, includePlaceholder = false) {
-      const assets = state.accounts.filter(a => a.type === 'asset' && !a.closed);
-      const liabs = state.accounts.filter(a => a.type === 'liability' && !a.closed);
-      let html = includePlaceholder ? '<option value="">Select account</option>' : '';
-      if (assets.length) html += `<optgroup label="Assets">${assets.map(a => `<option value="${a.id}" ${a.id === selectedId ? 'selected' : ''}>${escapeHTML(a.name)}</option>`).join('')}</optgroup>`;
-      if (liabs.length) html += `<optgroup label="Liabilities">${liabs.map(a => `<option value="${a.id}" ${a.id === selectedId ? 'selected' : ''}>${escapeHTML(a.name)}</option>`).join('')}</optgroup>`;
-      return html;
+    /* Core Data Helpers */
+    function getCategory(id) {
+      return state.categories.find(c => c.id === id) || null;
     }
 
-    /* Custom Category Picker Modal */
-    function openSubcategoryPicker({ type, selectedId = '', allowNone = false, onSelect, onNew = null }) {
-      let query = '';
-      const renderPicker = () => {
-        const q = query.trim().toLowerCase();
-        const parents = state.categories.filter(c => c.type === type && !c.parentId);
-        const groupsHtml = parents.map(p => {
-          const kids = getChildren(p.id).filter(k =>
-            !q || k.name.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
-          );
-          if (!kids.length) return '';
-          return `
-            <div class="picker-group">
-              <div class="picker-group-title">${escapeHTML(p.name)}</div>
-              <div class="picker-grid">
-                ${kids.map(k => {
-                  const stroke = k.color || (type === 'income' ? '#10b981' : '#fb7185');
-                  return `
-                    <button type="button" class="picker-item ${k.id === selectedId ? 'selected' : ''}" data-pick-cat="${escapeHTML(k.id)}">
-                      <div class="picker-circle" style="background:transparent;border:2px solid ${stroke};color:${stroke};">${escapeHTML(k.icon || '•')}</div>
-                      <span class="picker-item-label">${escapeHTML(k.name)}</span>
-                    </button>`;
-                }).join('')}
-              </div>
-            </div>`;
-        }).join('');
-
-        document.getElementById('subModalRoot').innerHTML = `
-          <div class="overlay center" id="catPickerOverlay" style="z-index:130;">
-            <div class="picker-sheet">
-              <div class="picker-handle"></div>
-              <div class="picker-search-wrap">
-                ${SEARCH_SVG}
-                <input class="picker-search-input" id="catPickerSearch" placeholder="Search categories..." value="${escapeHTML(query)}" />
-                ${onNew ? `<button type="button" class="btn btn-sm" id="catPickerNewBtn" style="border-radius:999px;padding:6px 14px;background:rgba(251,113,133,0.18);color:var(--red);border-color:rgba(251,113,133,0.35);">New</button>` : ''}
-              </div>
-              <div class="picker-scroll">
-                ${allowNone && !q ? `
-                  <div class="picker-group" style="margin-bottom:14px;">
-                    <div class="picker-grid">
-                      <button type="button" class="picker-item ${!selectedId ? 'selected' : ''}" data-pick-cat="">
-                        <div class="picker-circle" style="background:transparent;border:2px solid var(--border);color:var(--muted);">⊘</div>
-                        <span class="picker-item-label">None</span>
-                      </button>
-                    </div>
-                  </div>` : ''}
-                ${groupsHtml || `<div class="empty">No matching categories</div>`}
-              </div>
-            </div>
-          </div>`;
-
-        document.getElementById('catPickerOverlay').onclick = e => { if (e.target.id === 'catPickerOverlay') closeSubModal(); };
-        const sInp = document.getElementById('catPickerSearch');
-        sInp.oninput = e => {
-          query = e.target.value;
-          renderPicker();
-          const n = document.getElementById('catPickerSearch');
-          n.focus();
-          n.setSelectionRange(n.value.length, n.value.length);
-        };
-        document.getElementById('catPickerNewBtn')?.addEventListener('click', () => {
-          closeSubModal();
-          onNew();
-        });
-        document.querySelectorAll('[data-pick-cat]').forEach(btn => {
-          btn.onclick = () => {
-            onSelect(btn.dataset.pickCat);
-            closeSubModal();
-          };
-        });
-      };
-      renderPicker();
+    function getChildren(parentId) {
+      return state.categories.filter(c => c.parentId === parentId);
     }
 
-    /* Custom Centered Date Picker Modal */
-    function openDatePicker(initialIso, onSelect) {
-      let selected = initialIso || TODAY_ISO;
-      let [viewY, viewM] = selected.split('-').map(Number);
-
-      const renderCal = () => {
-        const firstDay = new Date(viewY, viewM - 1, 1).getDay();
-        const daysInMonth = new Date(viewY, viewM, 0).getDate();
-        const monthTitle = new Date(viewY, viewM - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        const dows = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-        const blanks = Array.from({ length: firstDay }, () => `<div></div>`).join('');
-        const days = Array.from({ length: daysInMonth }, (_, i) => {
-          const d = i + 1;
-          const iso = `${viewY}-${String(viewM).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          const cls = ['cal-day'];
-          if (iso === TODAY_ISO) cls.push('today');
-          if (iso === selected) cls.push('selected');
-          return `<button type="button" class="${cls.join(' ')}" data-pick-date="${iso}">${d}</button>`;
-        }).join('');
-
-        document.getElementById('subModalRoot').innerHTML = `
-          <div class="overlay center" id="datePickerOverlay" style="z-index:130;">
-            <div class="modal" style="max-width:340px;">
-              <div class="modal-head">
-                <div class="modal-title">${monthTitle}</div>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  <button type="button" class="icon-btn" id="calPrevBtn" title="Previous month">‹</button>
-                  <button type="button" class="icon-btn" id="calNextBtn" title="Next month">›</button>
-                  <button type="button" class="icon-btn" id="calCloseBtn" title="Close">✕</button>
-                </div>
-              </div>
-              <div class="cal-grid">
-                ${dows.map(d => `<div class="cal-dow">${d}</div>`).join('')}
-                ${blanks}
-                ${days}
-              </div>
-              <div style="display:flex;gap:8px;margin-top:14px;">
-                <button type="button" class="btn btn-sm btn-block" id="calTodayBtn">Today</button>
-                <button type="button" class="btn btn-sm btn-primary btn-block" id="calDoneBtn">Done</button>
-              </div>
-            </div>
-          </div>`;
-
-        document.getElementById('datePickerOverlay').onclick = e => { if (e.target.id === 'datePickerOverlay') closeSubModal(); };
-        document.getElementById('calCloseBtn').onclick = closeSubModal;
-        document.getElementById('calPrevBtn').onclick = () => { viewM--; if (viewM < 1) { viewM = 12; viewY--; } renderCal(); };
-        document.getElementById('calNextBtn').onclick = () => { viewM++; if (viewM > 12) { viewM = 1; viewY++; } renderCal(); };
-        document.getElementById('calTodayBtn').onclick = () => { onSelect(TODAY_ISO); closeSubModal(); };
-        document.getElementById('calDoneBtn').onclick = () => { onSelect(selected); closeSubModal(); };
-        document.querySelectorAll('[data-pick-date]').forEach(btn => {
-          btn.onclick = () => { onSelect(btn.dataset.pickDate); closeSubModal(); };
-        });
-      };
-      renderCal();
+    function getAccount(id) {
+      return state.accounts.find(a => a.id === id) || null;
     }
 
-    /* Main Render */
-    let lastRenderedTab = null;
-    function render() {
-      document.getElementById('monthLabel').textContent = formatMonth(state.selectedYM);
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
-      const main = document.getElementById('mainContent');
-      if (state.tab !== lastRenderedTab) {
-        main.classList.remove('tab-enter');
-        void main.offsetWidth;
-        main.classList.add('tab-enter');
-        lastRenderedTab = state.tab;
+    function getCategoryPath(id) {
+      const cat = getCategory(id);
+      if (!cat) return '';
+      if (cat.parentId) {
+        const parent = getCategory(cat.parentId);
+        return parent ? `${parent.name} / ${cat.name}` : cat.name;
       }
-      if (state.tab === 'dashboard') { main.innerHTML = renderDashboard(); bindDashboardEvents(); }
-      else if (state.tab === 'transactions') { main.innerHTML = renderTransactions(); bindTransactionsEvents(); }
-      else if (state.tab === 'budgets') { main.innerHTML = renderBudgets(); bindBudgetsEvents(); }
-      else if (state.tab === 'reminders') { main.innerHTML = renderReminders(); bindRemindersEvents(); }
-      else if (state.tab === 'accounts') { main.innerHTML = renderAccounts(); bindAccountsEvents(); }
+      return cat.name;
     }
 
-    function renderDashboard() {
-      const nw = computeNetWorth();
-      const monthTx = state.transactions.filter(t => t.date.startsWith(state.selectedYM));
-      const income = monthTx.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
-      const expense = monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
-      const cashflow = income - expense;
-
-      let html = '';
-      if (state.settings.showNetWorth) {
-        html += `
-          <section class="card nw-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <div class="nw-label">Net Worth</div>
-              <span class="badge badge-green">Active · ${escapeHTML(state.selectedYM)}</span>
-            </div>
-            <div class="nw-amount">${money(nw.netWorth)}</div>
-            <div class="nw-divider"></div>
-            <div class="nw-grid">
-              <div><div class="stat-label"><span class="dot" style="background:var(--green)"></span>Assets</div><div class="stat-val text-green">${money(nw.assets)}</div></div>
-              <div><div class="stat-label"><span class="dot" style="background:var(--red)"></span>Liabilities</div><div class="stat-val text-red">${money(nw.liabilities)}</div></div>
-            </div>
-          </section>`;
-      }
-      if (state.settings.showStats) {
-        html += `
-          <section class="stat-row">
-            <div class="stat-box"><div class="stat-label">Income</div><div class="stat-val text-green">${money(income)}</div></div>
-            <div class="stat-box"><div class="stat-label">Expenses</div><div class="stat-val text-red">${money(expense)}</div></div>
-            <div class="stat-box"><div class="stat-label">Cashflow</div><div class="stat-val text-blue">${cashflow >= 0 ? '+' : ''}${money(cashflow)}</div></div>
-          </section>`;
-      }
-
-      const widgets = state.settings.dashboardOrder.filter(id => state.settings.showWidgets[id] !== false);
-      html += `<div class="drag-list" id="dashboardDragList">`;
-      for (const id of widgets) {
-        html += renderDashboardWidget(id, monthTx, expense);
-      }
-      html += `</div>`;
-      return html;
+    function renderAccountOptions(selectedId = '') {
+      const active = state.accounts.filter(a => !a.closed || a.id === selectedId);
+      if (!active.length) return `<option value="">No accounts</option>`;
+      return active.map(a => `<option value="${escapeHTML(a.id)}" ${a.id === selectedId ? 'selected' : ''}>${escapeHTML(a.name)}${a.closed ? ' (Closed)' : ''}</option>`).join('');
     }
 
-    function renderDashboardWidget(id, monthTx, totalExpense) {
-      const handle = `<span class="drag-handle" data-drag-handle title="Drag to reorder">⋮⋮</span>`;
-      if (id === 'netEarnings') {
-        const months = [-2, -1, 0].map(d => shiftYM(state.selectedYM, d));
-        const series = months.map(ym => getMonthTotals(ym));
-        const prevM = series[1], currM = series[2];
-        return `
-          <section class="card" data-widget-id="netEarnings">
-            <div class="card-head">
-              <div class="card-head-left">${handle}<div class="card-title">Net Earnings</div></div>
-              <button class="link-btn" data-open-ne type="button">Details →</button>
-            </div>
-            ${buildNetEarningsChartSVG(series, 'bar', 'all', 320, 145)}
-            <table class="ne-table">
-              <thead><tr><th>Type</th><th>${prevM.shortLabel}</th><th>${currM.shortLabel}</th></tr></thead>
-              <tbody>
-                <tr><td><span class="dot" style="background:var(--green)"></span>Income</td><td class="text-green">${money(prevM.income)}</td><td class="text-green">${money(currM.income)}</td></tr>
-                <tr><td><span class="dot" style="background:var(--red)"></span>Expense</td><td class="text-red">${prevM.expense > 0 ? '-' : ''}${money(prevM.expense)}</td><td class="text-red">${currM.expense > 0 ? '-' : ''}${money(currM.expense)}</td></tr>
-                <tr><td><span class="dot" style="background:var(--blue)"></span>Net Earnings</td><td class="${prevM.net >= 0 ? 'text-green' : 'text-red'}">${money(prevM.net)}</td><td class="${currM.net >= 0 ? 'text-green' : 'text-red'}">${money(currM.net)}</td></tr>
-              </tbody>
-            </table>
-          </section>`;
-      }
-      if (id === 'netWorthChart') {
-        const months = [-5, -4, -3, -2, -1, 0].map(d => shiftYM(state.selectedYM, d));
-        const pts = months.map(ym => {
-          const [y, m] = ym.split('-').map(Number);
-          const endIso = `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
-          return { label: ym.slice(5), ...computeNetWorth(endIso) };
-        });
-        const allVals = pts.flatMap(p => [p.netWorth, p.assets, p.liabilities]);
-        const minV = Math.min(0, ...allVals), maxV = Math.max(1, ...allVals);
-        const W = 320, H = 130, P = 14;
-        const x = i => P + (i * (W - P * 2)) / (pts.length - 1);
-        const y = v => H - P - ((v - minV) / (maxV - minV || 1)) * (H - P * 2);
-        const poly = key => pts.map((p, i) => `${x(i)},${y(p[key])}`).join(' ');
-        return `
-          <section class="card" data-widget-id="netWorthChart">
-            <div class="card-head">
-              <div class="card-head-left">${handle}<div class="card-title">Net Worth Trend</div></div>
-              <button class="link-btn" data-open-nw type="button">Details →</button>
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px;font-size:10px;color:var(--muted);margin-bottom:4px;">
-              <span><i class="dot" style="background:var(--blue);margin-right:3px"></i>Net Worth</span>
-              <span><i class="dot" style="background:var(--green);margin-right:3px"></i>Assets</span>
-              <span><i class="dot" style="background:var(--red);margin-right:3px"></i>Liabilities</span>
-            </div>
-            <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
-              <line x1="${P}" y1="${y(0)}" x2="${W - P}" y2="${y(0)}" stroke="#232329" stroke-dasharray="3 3"/>
-              <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="${poly('assets')}" />
-              <polyline fill="none" stroke="#fb7185" stroke-width="2.5" points="${poly('liabilities')}" />
-              <polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${poly('netWorth')}" />
-              ${pts.map((p, i) => `<text x="${x(i)}" y="${H - 1}" fill="#71717a" font-size="9" text-anchor="middle">${p.label}</text>`).join('')}
-            </svg>
-          </section>`;
-      }
-      if (id === 'budgetPie') {
-        const byCat = {};
-        monthTx.filter(t => t.type === 'expense').forEach(t => {
-          const cat = getCategory(t.categoryId);
-          const key = cat?.parentId || t.categoryId || 'other';
-          byCat[key] = (byCat[key] || 0) + Number(t.amount);
-        });
-        const entries = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-        let offset = 0; const R = 52, C = 2 * Math.PI * R;
-        const circles = entries.map(([cid, amt]) => {
-          const cat = getCategory(cid) || { name: 'Other', color: '#71717a', icon: '•' };
-          const dash = (totalExpense > 0 ? amt / totalExpense : 0) * C;
-          const seg = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${cat.color}" stroke-width="18" stroke-dasharray="${dash} ${C - dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 70 70)" />`;
-          offset += dash; return seg;
-        }).join('');
-        return `
-          <section class="card" data-widget-id="budgetPie" data-open-budget-report style="cursor:pointer;">
-            <div class="card-head">
-              <div class="card-head-left">${handle}<div class="card-title">Budget Summary</div></div>
-              <button class="link-btn" data-open-budget-report type="button">Report →</button>
-            </div>
-            ${entries.length ? `
-            <div class="pie-wrap">
-              <div class="pie-svg-box">
-                <svg viewBox="0 0 140 140">${circles}</svg>
-                <div class="pie-center"><span style="font-size:10px;color:var(--muted)">SPENT</span><strong style="font-size:14px">${money(totalExpense)}</strong></div>
-              </div>
-              <div class="pie-legend">
-                ${entries.slice(0, 6).map(([cid, amt]) => {
-                  const cat = getCategory(cid) || { name: 'Other', color: '#71717a', icon: '•' };
-                  const pct = totalExpense ? Math.round((amt / totalExpense) * 100) : 0;
-                  return `<div class="legend-row"><div class="legend-left"><span class="dot" style="background:${cat.color};margin:0"></span><span class="legend-name">${escapeHTML(cat.icon)} ${escapeHTML(cat.name)}</span></div><span>${pct}%</span></div>`;
-                }).join('')}
-              </div>
-            </div>` : `<div class="empty">No expenses this month</div>`}
-          </section>`;
-      }
-      if (id === 'dailyBar') {
-        const latestTxIso = state.transactions.reduce((max, t) => (t.date && t.date > max ? t.date : max), TODAY_ISO);
-        const [yr, mo, da] = latestTxIso.split('-').map(Number);
-        const endDate = new Date(yr, mo - 1, da);
-        const daily = Array.from({ length: 7 }, (_, i) => {
-          const dt = new Date(endDate);
-          dt.setDate(endDate.getDate() - (6 - i));
-          const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-          const dayLabel = dt.toLocaleDateString('en-US', { weekday: 'short' });
-          const txs = state.transactions.filter(t => t.date === iso);
-          const inc = txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
-          const exp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
-          const net = inc - exp;
-          return { dayLabel, iso, inc, exp, net, absNet: Math.abs(net) };
-        });
-        const maxD = Math.max(1, ...daily.map(d => d.absNet));
-        const avgExp = numDays => {
-          let total = 0;
-          for (let i = 0; i < numDays; i++) {
-            const dt = new Date(endDate);
-            dt.setDate(endDate.getDate() - i);
-            const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-            total += state.transactions.filter(t => t.date === iso && t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
-          }
-          return total / numDays;
-        };
-        const avg7 = avgExp(7);
-        const avg30 = avgExp(30);
-        const cur = state.settings.currency || '₱';
-        return `
-          <section class="card" data-widget-id="dailyBar">
-            <div class="card-head">
-              <div class="card-head-left">${handle}<div class="card-title">Daily Summary</div></div>
-              <button class="link-btn" data-open-daily type="button">Details →</button>
-            </div>
-            <div style="display:flex;align-items:flex-end;gap:6px;height:132px;padding-top:18px;border-bottom:1px solid var(--border);margin-bottom:8px;">
-              ${daily.map(d => {
-                const barH = d.absNet > 0 ? Math.max(6, Math.round((d.absNet / maxD) * 92)) : 0;
-                const color = d.net >= 0 ? 'var(--green)' : 'var(--red)';
-                const lblAmt = d.absNet > 0 ? `${cur}${Math.round(d.absNet).toLocaleString('en-PH')}` : '';
-                return `
-                  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;">
-                    ${lblAmt ? `<span class="num" style="font-size:10px;font-weight:700;color:${color};line-height:1;white-space:nowrap;">${lblAmt}</span>` : ''}
-                    <div style="width:100%;max-width:34px;height:${barH}px;background:${color};border-radius:6px 6px 2px 2px;transition:height 0.25s ease;" title="${d.dayLabel}: ${d.net >= 0 ? '+' : ''}${money(d.net)}"></div>
-                  </div>`;
-              }).join('')}
-            </div>
-            <div style="display:flex;gap:6px;margin-bottom:12px;">
-              ${daily.map(d => `<div style="flex:1;text-align:center;font-size:10px;color:var(--muted);font-weight:600;">${d.dayLabel}</div>`).join('')}
-            </div>
-            <div style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:12px;align-items:center;">
-              <div></div>
-              <div style="font-weight:700;text-align:right;color:var(--text);">Expense</div>
-              <div class="text-muted">7 days average</div>
-              <div class="num text-red" style="font-weight:700;text-align:right;">-${money(avg7)}</div>
-              <div class="text-muted">30 days average</div>
-              <div class="num text-red" style="font-weight:700;text-align:right;">-${money(avg30)}</div>
-            </div>
-          </section>`;
-      }
-      if (id === 'budgetVsActual') {
-        const parents = state.categories.filter(c => c.type === 'expense' && !c.parentId);
-        return `
-          <section class="card" data-widget-id="budgetVsActual" data-goto="budgets" style="cursor:pointer;">
-            <div class="card-head">
-              <div class="card-head-left">${handle}<div class="card-title">Budget vs. Actual</div></div>
-              <button class="link-btn" data-goto="budgets" type="button">Manage →</button>
-            </div>
-            <div class="prog-list">
-              ${parents.length ? parents.map(p => {
-                const spent = computeActualForCategory(p.id);
-                const bud = computeBudgetForCategory(p);
-                const pct = bud ? Math.min(100, Math.round((spent / bud) * 100)) : 0;
-                const over = bud > 0 && spent > bud;
-                return `<div><div class="prog-head"><span>${escapeHTML(p.icon)} ${escapeHTML(p.name)}</span><span class="${over ? 'text-red' : 'text-muted'}">${money(spent)} / ${bud ? money(bud) : 'No limit'}</span></div><div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${over ? 'var(--red)' : p.color}"></div></div></div>`;
-              }).join('') : `<div class="empty">No budgets set yet</div>`}
-            </div>
-          </section>`;
-      }
-      const recent = [...monthTx].sort((a, b) => {
-        const dc = b.date.localeCompare(a.date);
-        if (dc !== 0) return dc;
-        return (b.createdAt || 0) - (a.createdAt || 0) || state.transactions.indexOf(b) - state.transactions.indexOf(a);
-      }).slice(0, 5);
-      return `
-        <section class="card" data-widget-id="recentTx">
-          <div class="card-head">
-            <div class="card-head-left">${handle}<div class="card-title">Recent Transactions</div></div>
-            <button class="link-btn" data-goto="transactions" type="button">View all →</button>
-          </div>
-          ${recent.length ? recent.map(renderTxRow).join('') : `<div class="empty">No transactions this month</div>`}
-        </section>`;
-    }
-
-    function renderTxRow(tx) {
-      const cat = getCategory(tx.categoryId);
-      const acc = getAccount(tx.accountId);
-      const toAcc = getAccount(tx.toAccountId);
-      const icon = tx.type === 'transfer' ? '🔁' : (cat ? cat.icon : (tx.label === 'Balance Adjustment' ? '⚖️' : '💸'));
-      const colorClass = tx.type === 'income' ? 'text-green' : tx.type === 'expense' ? 'text-red' : 'text-blue';
-      const prefix = tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : '';
-      const meta = tx.type === 'transfer'
-        ? `${escapeHTML(acc?.name || 'Account')} → ${escapeHTML(toAcc?.name || 'Account')}`
-        : `${escapeHTML(tx.label === 'Balance Adjustment' ? 'Balance Adjustment' : getCategoryPath(tx.categoryId))} · ${escapeHTML(acc?.name || '')}${acc?.closed ? ' (Closed)' : ''}`;
-      return `
-        <div class="tx-row" data-edit-tx="${escapeHTML(tx.id)}">
-          <div class="tx-icon">${escapeHTML(icon)}</div>
-          <div class="tx-info">
-            <div class="tx-payee">${escapeHTML(tx.payee || (tx.type === 'transfer' ? 'Transfer' : 'Untitled'))}</div>
-            <div class="tx-meta">${meta}${tx.label && tx.label !== 'Balance Adjustment' ? ` · #${escapeHTML(tx.label)}` : ''}</div>
-          </div>
-          <div class="tx-amt ${colorClass}">${prefix}${money(tx.amount)}</div>
-        </div>`;
-    }
-
-    function renderTransactions() {
-      const q = state.txSearch.trim().toLowerCase();
-      let list = state.transactions.filter(t => t.date.startsWith(state.selectedYM));
-      if (state.txFilter !== 'all') list = list.filter(t => t.type === state.txFilter);
-      if (q) list = list.filter(t => `${t.payee} ${t.notes} ${t.label} ${getCategoryPath(t.categoryId)}`.toLowerCase().includes(q));
-      list.sort((a, b) => {
-        const dc = b.date.localeCompare(a.date);
-        if (dc !== 0) return dc;
-        return (b.createdAt || 0) - (a.createdAt || 0) || state.transactions.indexOf(b) - state.transactions.indexOf(a);
-      });
-
-      const grouped = {};
-      for (const tx of list) (grouped[tx.date] = grouped[tx.date] || []).push(tx);
-
-      return `
-        <section class="card">
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <input class="search-input" id="txSearchInput" placeholder="Search payee, category, label, notes..." value="${escapeHTML(state.txSearch)}" />
-            <div class="pill-row">
-              ${['all', 'expense', 'income', 'transfer'].map(f => `<button class="pill ${state.txFilter === f ? 'active' : ''}" data-tx-filter="${f}" type="button">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}
-            </div>
-          </div>
-        </section>
-        <section class="card" style="padding-top:8px;">
-          ${Object.keys(grouped).length ? Object.entries(grouped).map(([date, items]) => {
-            const net = items.reduce((s, t) => t.type === 'income' ? s + Number(t.amount) : t.type === 'expense' ? s - Number(t.amount) : s, 0);
-            return `
-              <div class="tx-group-head">
-                <span>${formatDayHeader(date)}</span>
-                <span class="${net >= 0 ? 'text-green' : 'text-red'}">${net >= 0 ? '+' : ''}${money(net)}</span>
-              </div>
-              ${items.map(renderTxRow).join('')}`;
-          }).join('') : `<div class="empty">No matching transactions</div>`}
-        </section>`;
-    }
-
-    function renderBudgetSection(type) {
-      const markerPct = getTodayMarkerPct(state.selectedYM);
-      const parents = state.categories.filter(c => c.type === type && !c.parentId);
-      const totalActual = parents.reduce((s, p) => s + computeActualForCategory(p.id), 0);
-      const totalBudget = parents.reduce((s, p) => s + computeBudgetForCategory(p), 0);
-      const totalPct = totalBudget > 0 ? Math.round((totalActual / totalBudget) * 100) : 0;
-      const isExpense = type === 'expense';
-      const headColor = isExpense ? 'text-red' : 'text-green';
-      const deltaText = isExpense
-        ? `${money(Math.max(0, totalBudget - totalActual))} left from ${money(totalBudget)}`
-        : `${money(Math.abs(totalActual - totalBudget))} ${totalActual >= totalBudget ? 'above' : 'below'} ${money(totalBudget)}`;
-
-      return `
-        <section class="card">
-          <div class="section-banner">
-            <div>
-              <div class="section-kicker ${headColor}">${isExpense ? 'Expenses' : 'Income'}</div>
-              <div class="section-summary num">${totalPct}% · ${deltaText}</div>
-            </div>
-            <div class="budget-amt ${headColor}" style="font-size:17px;font-weight:800;">${money(totalActual)}</div>
-          </div>
-          ${renderProgressBar(totalPct, isExpense && totalBudget > 0 && totalActual > totalBudget ? 'var(--red)' : 'var(--green)', markerPct)}
-
-          ${parents.map(p => {
-            const kids = getChildren(p.id);
-            const pActual = computeActualForCategory(p.id);
-            const pBudget = computeBudgetForCategory(p);
-            const pPct = pBudget > 0 ? Math.round((pActual / pBudget) * 100) : 0;
-            const collapsed = !!state.settings.collapsedCategories[p.id];
-            const pDelta = isExpense
-              ? `${money(Math.max(0, pBudget - pActual))} left from ${money(pBudget)}`
-              : `${money(Math.abs(pActual - pBudget))} ${pActual >= pBudget ? 'above' : 'below'} ${money(pBudget)}`;
-            const pBarColor = isExpense && pBudget > 0 && pActual > pBudget ? 'var(--red)' : 'var(--green)';
-
-            return `
-              <div class="parent-card ${collapsed ? 'collapsed' : ''}">
-                <div class="parent-header" data-toggle-parent="${escapeHTML(p.id)}">
-                  <div class="parent-top">
-                    <div class="parent-left">
-                      <span class="chev">▾</span>
-                      <span class="parent-name">${escapeHTML(p.icon)} ${escapeHTML(p.name)}</span>
-                    </div>
-                    <span class="budget-amt ${headColor}" style="font-weight:800;">${money(pActual)}</span>
-                  </div>
-                  <div class="sub-meta">
-                    <span class="pct-pill num">${pPct}%</span>
-                    <span class="num">${pDelta}</span>
-                  </div>
-                  ${renderProgressBar(pPct, pBarColor, markerPct)}
-                </div>
-
-                ${kids.length ? `<div class="sub-list">
-                  ${kids.map(k => {
-                    const kActual = computeActualForCategory(k.id);
-                    const kBudget = Number(state.budgets[k.id] || 0);
-                    const kPct = kBudget > 0 ? Math.round((kActual / kBudget) * 100) : 0;
-                    const kDelta = isExpense
-                      ? `${money(Math.max(0, kBudget - kActual))} left from ${money(kBudget)}`
-                      : `${money(Math.abs(kActual - kBudget))} ${kActual >= kBudget ? 'above' : 'below'} ${money(kBudget)}`;
-                    const kBarColor = isExpense && kBudget > 0 && kActual > kBudget ? 'var(--red)' : 'var(--green)';
-                    return `
-                      <div class="sub-row" data-edit-budget="${escapeHTML(k.id)}">
-                        <div class="sub-top">
-                          <span style="font-size:13px;font-weight:600;">${escapeHTML(k.icon)} ${escapeHTML(k.name)}</span>
-                          <span class="budget-amt ${headColor}" style="font-size:13px;font-weight:700;">${money(kActual)}</span>
-                        </div>
-                        <div class="sub-meta">
-                          <span class="pct-pill num">${kPct}%</span>
-                          <span class="num">${kDelta}</span>
-                        </div>
-                        ${renderProgressBar(kPct, kBarColor, markerPct)}
-                      </div>`;
-                  }).join('')}
-                </div>` : ''}
-              </div>`;
-          }).join('')}
-        </section>`;
-    }
-
-    function renderBudgets() {
-      const expActual = state.categories.filter(c => c.type === 'expense' && !c.parentId).reduce((s, p) => s + computeActualForCategory(p.id), 0);
-      const expBudget = state.categories.filter(c => c.type === 'expense' && !c.parentId).reduce((s, p) => s + computeBudgetForCategory(p), 0);
-      const incActual = state.categories.filter(c => c.type === 'income' && !c.parentId).reduce((s, p) => s + computeActualForCategory(p.id), 0);
-      const incBudget = state.categories.filter(c => c.type === 'income' && !c.parentId).reduce((s, p) => s + computeBudgetForCategory(p), 0);
-      const netActual = incActual - expActual;
-      const netPlanned = incBudget - expBudget;
-      const markerPct = getTodayMarkerPct(state.selectedYM);
-
-      return `
-        ${renderBudgetSection('expense')}
-        ${renderBudgetSection('income')}
-        <section class="card">
-          <div class="section-banner">
-            <div>
-              <div class="section-kicker text-blue">Net Earnings</div>
-              <div class="section-summary num">Planned ${money(netPlanned)}</div>
-            </div>
-            <div class="budget-amt ${netActual >= 0 ? 'text-green' : 'text-red'}" style="font-size:18px;font-weight:800;">${money(netActual)}</div>
-          </div>
-          ${renderProgressBar(netPlanned > 0 ? Math.round((netActual / netPlanned) * 100) : 0, netActual >= 0 ? 'var(--green)' : 'var(--red)', markerPct)}
-        </section>`;
-    }
-
-    function renderReminders() {
-      const sorted = [...state.reminders].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-      return `
-        <section class="card">
-          <div class="card-head">
-            <div class="card-title">Reminders & Auto-Deduct</div>
-            <button class="btn btn-sm btn-primary" id="addReminderBtn" type="button">+ Reminder</button>
-          </div>
-          ${sorted.length ? sorted.map(r => `
-            <div class="set-row" style="cursor:pointer;" data-edit-rem="${escapeHTML(r.id)}">
-              <div>
-                <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px;">
-                  <span>${escapeHTML(r.title)}</span>
-                  ${r.autoLog ? `<span class="badge badge-blue">⚡ Auto</span>` : ''}
-                  ${r.paid ? `<span class="badge badge-green">Paid</span>` : ''}
-                </div>
-                <div class="card-sub">Due ${formatDisplayDate(r.dueDate)} · ${money(r.amount)}</div>
-              </div>
-              ${!r.paid ? `<button class="btn btn-sm" data-pay-rem="${escapeHTML(r.id)}" type="button">Mark Paid</button>` : ''}
-            </div>`).join('') : `<div class="empty">No reminders yet</div>`}
-        </section>`;
-    }
-
-    function renderAccounts() {
-      const activeAssets = state.accounts.filter(a => a.type === 'asset' && !a.closed);
-      const activeLiabs = state.accounts.filter(a => a.type === 'liability' && !a.closed);
-      const closedAccs = state.accounts.filter(a => a.closed);
-      const inferSubtype = a => a.subtype || (a.type === 'liability' ? 'Other Liability' : 'Other Asset');
-      const signedBal = a => {
-        const raw = computeAccountBalance(a.id);
-        return a.type === 'liability' ? -raw : raw;
-      };
-      const balColor = val => val === 0 ? 'text-muted' : (val < 0 ? 'text-red' : 'text-green');
-      const accRow = (a, closed = false) => {
-        const sb = signedBal(a);
-        const cls = closed ? 'text-muted' : balColor(sb);
-        return `
-          <div class="set-row" style="cursor:pointer${closed ? ';opacity:0.8' : ''}" data-edit-acc="${escapeHTML(a.id)}">
-            <div style="font-weight:600">${escapeHTML(a.name)}${closed ? ' <span class="pinned-tag">Closed</span>' : ''}</div>
-            <span class="${cls} num" style="font-weight:700">${money(Math.abs(sb))}</span>
-          </div>`;
-      };
-      const renderGroupedAccounts = (list, emptyText) => {
-        if (!list.length) return `<div class="empty">${emptyText}</div>`;
-        const typeKey = list[0].type;
-        const subtypeOrder = state.settings.accountSubtypes?.[typeKey] || DEFAULT_SUBTYPES[typeKey] || [];
-        const groups = {};
-        for (const a of list) {
-          const st = inferSubtype(a);
-          (groups[st] = groups[st] || []).push(a);
+    function computeAccountBalance(accId, upToIso = null) {
+      const acc = getAccount(accId);
+      if (!acc) return 0;
+      let bal = Number(acc.initialBalance) || 0;
+      for (const t of state.transactions) {
+        if (upToIso && t.date > upToIso) continue;
+        const amt = Number(t.amount) || 0;
+        if (t.type === 'income') {
+          if (t.accountId === accId) bal += acc.type === 'liability' ? -amt : amt;
+        } else if (t.type === 'expense') {
+          if (t.accountId === accId) bal += acc.type === 'liability' ? amt : -amt;
+        } else if (t.type === 'transfer') {
+          if (t.accountId === accId) bal += acc.type === 'liability' ? amt : -amt;
+          if (t.toAccountId === accId) bal += acc.type === 'liability' ? -amt : amt;
         }
-        const orderedKeys = [
-          ...subtypeOrder.filter(st => groups[st]),
-          ...Object.keys(groups).filter(st => !subtypeOrder.includes(st))
-        ];
-        return orderedKeys.map(st => {
-          const items = groups[st];
-          const grpTotal = items.reduce((s, a) => s + signedBal(a), 0);
-          return `
-            <div class="tx-group-head" style="margin-top:10px;margin-bottom:6px;">
-              <span>${escapeHTML(st)}</span>
-              <span class="${balColor(grpTotal)} num">${money(Math.abs(grpTotal))}</span>
-            </div>
-            ${items.map(a => accRow(a)).join('')}`;
-        }).join('');
-      };
-      return `
-        <section class="card">
-          <div class="card-head">
-            <div class="card-title">Assets</div>
-            <button class="btn btn-sm btn-primary" id="addAccountBtn" type="button">+ Account</button>
-          </div>
-          ${renderGroupedAccounts(activeAssets, 'No active assets')}
-        </section>
-        <section class="card">
-          <div class="card-head"><div class="card-title">Liabilities & Loans</div></div>
-          ${renderGroupedAccounts(activeLiabs, 'No active liabilities')}
-        </section>
-        ${closedAccs.length ? `
-        <section class="card">
-          <div class="card-head"><div class="card-title">Closed / Paid-Off</div></div>
-          ${closedAccs.map(a => accRow(a, true)).join('')}
-        </section>` : ''}
-        <section class="card">
-          <div class="card-title" style="margin-bottom:10px;">Currency & Data</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn btn-sm" id="accExportBtn" type="button">Export JSON</button>
-            <button class="btn btn-sm" id="accImportBtn" type="button">Import JSON</button>
-            <button class="btn btn-sm btn-danger" id="accClearDemoBtn" type="button">Clear Demo Data</button>
-          </div>
-        </section>`;
+      }
+      return Math.round(bal * 100) / 100;
     }
 
-    /* Smooth Pointer Drag Helper */
-    function attachPointerSort(container, itemSelector, onReorder) {
+    function computeNetWorth(upToIso = null) {
+      let assets = 0, liabilities = 0;
+      for (const a of state.accounts) {
+        if (a.closed) continue;
+        const bal = computeAccountBalance(a.id, upToIso);
+        if (a.type === 'liability') liabilities += bal;
+        else assets += bal;
+      }
+      return { assets, liabilities, netWorth: assets - liabilities };
+    }
+
+    function getMonthTotals(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m - 1, 1);
+      const txs = state.transactions.filter(t => t.date && t.date.startsWith(ym));
+      const income = txs.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const expense = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      return {
+        ym,
+        shortLabel: d.toLocaleDateString('en-US', { month: 'short' }),
+        longLabel: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        income,
+        expense,
+        net: income - expense
+      };
+    }
+
+    function attachPointerSort(container, itemSelector, onSort) {
       if (!container) return;
+      let draggingEl = null, startY = 0, origTop = 0, items = [];
       container.addEventListener('pointerdown', e => {
         const handle = e.target.closest('[data-drag-handle]');
         if (!handle) return;
         const item = handle.closest(itemSelector);
-        if (!item) return;
+        if (!item || item.parentElement !== container) return;
         e.preventDefault();
-        document.body.classList.add('select-none');
-        item.classList.add('dragging');
-        const startY = e.clientY;
-        const offsetY = { val: 0 };
+        draggingEl = item;
+        startY = e.clientY;
+        const rect = draggingEl.getBoundingClientRect();
+        origTop = rect.top;
+        draggingEl.classList.add('dragging');
+        draggingEl.style.position = 'relative';
+        draggingEl.style.zIndex = '50';
+        items = [...container.querySelectorAll(`:scope > ${itemSelector}`)];
+        handle.setPointerCapture?.(e.pointerId);
 
         const onMove = ev => {
-          const dy = ev.clientY - startY - offsetY.val;
-          item.style.transform = `translate3d(0, ${dy}px, 0)`;
-          const siblings = [...container.querySelectorAll(itemSelector)].filter(el => el !== item);
-          const itemRect = item.getBoundingClientRect();
-          const mid = itemRect.top + itemRect.height / 2;
-          for (const sib of siblings) {
-            const sr = sib.getBoundingClientRect();
-            const smid = sr.top + sr.height / 2;
-            if (mid < smid && item.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING) {
-              const before = item.getBoundingClientRect().top;
-              container.insertBefore(item, sib);
-              offsetY.val += item.getBoundingClientRect().top - before;
+          if (!draggingEl) return;
+          const dy = ev.clientY - startY;
+          draggingEl.style.transform = `translateY(${dy}px)`;
+          const curMid = origTop + dy + rect.height / 2;
+          for (const other of items) {
+            if (other === draggingEl) continue;
+            const oRect = other.getBoundingClientRect();
+            const oMid = oRect.top + oRect.height / 2;
+            if (dy < 0 && curMid < oMid && other.compareDocumentPosition(draggingEl) & Node.DOCUMENT_POSITION_FOLLOWING) {
+              container.insertBefore(draggingEl, other);
+              startY = ev.clientY;
+              origTop = draggingEl.getBoundingClientRect().top;
+              draggingEl.style.transform = '';
+              items = [...container.querySelectorAll(`:scope > ${itemSelector}`)];
               break;
-            } else if (mid > smid && item.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING) {
-              const before = item.getBoundingClientRect().top;
-              container.insertBefore(sib, item);
-              offsetY.val += item.getBoundingClientRect().top - before;
+            } else if (dy > 0 && curMid > oMid && draggingEl.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) {
+              container.insertBefore(other, draggingEl);
+              startY = ev.clientY;
+              origTop = draggingEl.getBoundingClientRect().top;
+              draggingEl.style.transform = '';
+              items = [...container.querySelectorAll(`:scope > ${itemSelector}`)];
               break;
             }
           }
         };
 
         const onUp = () => {
+          if (!draggingEl) return;
+          draggingEl.classList.remove('dragging');
+          draggingEl.style.position = '';
+          draggingEl.style.zIndex = '';
+          draggingEl.style.transform = '';
+          const newOrder = [...container.querySelectorAll(`:scope > ${itemSelector}`)].map(el => el.dataset.widgetId || el.dataset.setWidgetId || el.dataset.accTypeId || el.dataset.accItemId);
+          draggingEl = null;
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
-          item.style.transform = '';
-          item.classList.remove('dragging');
-          document.body.classList.remove('select-none');
-          onReorder([...container.querySelectorAll(itemSelector)].map(el => el.dataset.widgetId || el.dataset.setWidgetId));
+          onSort(newOrder);
         };
 
         window.addEventListener('pointermove', onMove);
@@ -1552,16 +997,482 @@
       });
     }
 
-    /* Full-Screen Detail Views */
-    function getMonthTotals(ym) {
-      const [y, m] = ym.split('-').map(Number);
-      const d = new Date(y, m - 1, 1);
-      const shortLabel = d.toLocaleDateString('en-US', { month: 'short' });
-      const longLabel = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      const txs = state.transactions.filter(t => t.date.startsWith(ym));
-      const income = txs.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
-      const expense = txs.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
-      return { ym, shortLabel, longLabel, income, expense, net: income - expense, projected: false };
+    function openDatePicker(initialIso, onSelect) {
+      let curYM = (initialIso || TODAY_ISO).slice(0, 7);
+      const selected = initialIso || TODAY_ISO;
+      const renderCal = () => {
+        const [yr, mo] = curYM.split('-').map(Number);
+        const firstDow = new Date(yr, mo - 1, 1).getDay();
+        const daysInMonth = new Date(yr, mo, 0).getDate();
+        const cells = [];
+        for (let i = 0; i < firstDow; i++) cells.push(`<div></div>`);
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = `${curYM}-${String(d).padStart(2, '0')}`;
+          const cls = ['cal-day', iso === TODAY_ISO ? 'today' : '', iso === selected ? 'selected' : ''].filter(Boolean).join(' ');
+          cells.push(`<button type="button" class="${cls}" data-cal-iso="${iso}">${d}</button>`);
+        }
+        document.getElementById('subModalRoot').innerHTML = `
+          <div class="overlay center" id="calOverlay" style="z-index:130;">
+            <div class="modal" style="max-width:340px;">
+              <div class="modal-head">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <button type="button" class="icon-btn" id="calPrev">‹</button>
+                  <div class="modal-title">${formatMonth(curYM)}</div>
+                  <button type="button" class="icon-btn" id="calNext">›</button>
+                </div>
+                <button type="button" class="icon-btn" id="closeCal">✕</button>
+              </div>
+              <div class="cal-grid">
+                ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(dw => `<div class="cal-dow">${dw}</div>`).join('')}
+                ${cells.join('')}
+              </div>
+              <button type="button" class="btn btn-sm btn-block" id="calTodayBtn" style="margin-top:12px;">Today</button>
+            </div>
+          </div>`;
+        document.getElementById('closeCal').onclick = closeSubModal;
+        document.getElementById('calOverlay').onclick = e => { if (e.target.id === 'calOverlay') closeSubModal(); };
+        document.getElementById('calPrev').onclick = () => { curYM = shiftYM(curYM, -1); renderCal(); };
+        document.getElementById('calNext').onclick = () => { curYM = shiftYM(curYM, 1); renderCal(); };
+        document.getElementById('calTodayBtn').onclick = () => { onSelect(TODAY_ISO); closeSubModal(); };
+        document.querySelectorAll('[data-cal-iso]').forEach(btn => {
+          btn.onclick = () => { onSelect(btn.dataset.calIso); closeSubModal(); };
+        });
+      };
+      renderCal();
+    }
+
+    function openSubcategoryPicker({ type = 'expense', selectedId = '', allowNone = false, onSelect, onNew = null }) {
+      let query = '';
+      const renderPicker = () => {
+        const q = query.trim().toLowerCase();
+        const parents = state.categories.filter(c => c.type === type && !c.parentId);
+        const groupsHtml = parents.map(p => {
+          const kids = getChildren(p.id).filter(k => !q || k.name.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
+          if (!kids.length) return '';
+          return `
+            <div class="picker-group">
+              <div class="picker-group-title">${escapeHTML(p.icon)} ${escapeHTML(p.name)}</div>
+              <div class="picker-grid">
+                ${kids.map(k => `
+                  <button type="button" class="picker-item ${k.id === selectedId ? 'selected' : ''}" data-pick-cat="${escapeHTML(k.id)}">
+                    <div class="picker-circle" style="border-color:${k.color || 'var(--border)'}">${escapeHTML(k.icon || '•')}</div>
+                    <div class="picker-item-label">${escapeHTML(k.name)}</div>
+                  </button>`).join('')}
+              </div>
+            </div>`;
+        }).join('');
+        document.getElementById('subModalRoot').innerHTML = `
+          <div class="overlay sheet" id="catPickerOverlay" style="z-index:130;">
+            <div class="picker-sheet">
+              <div class="modal-head">
+                <div class="modal-title">Select Category</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  ${onNew ? `<button type="button" class="btn btn-sm" id="pickerManageCats">Manage</button>` : ''}
+                  <button type="button" class="icon-btn" id="closeCatPicker">✕</button>
+                </div>
+              </div>
+              <div class="picker-search-wrap">
+                ${SEARCH_SVG}
+                <input class="picker-search-input" id="pickerSearchInput" placeholder="Search categories..." value="${escapeHTML(query)}" />
+              </div>
+              <div class="picker-scroll">
+                ${allowNone ? `<button type="button" class="btn btn-sm btn-block" id="pickerSelectNone" style="margin-bottom:14px;">None / Uncategorized</button>` : ''}
+                ${groupsHtml || `<div class="empty">No matching categories</div>`}
+              </div>
+            </div>
+          </div>`;
+        document.getElementById('closeCatPicker').onclick = closeSubModal;
+        document.getElementById('catPickerOverlay').onclick = e => { if (e.target.id === 'catPickerOverlay') closeSubModal(); };
+        document.getElementById('pickerSelectNone')?.addEventListener('click', () => { onSelect(''); closeSubModal(); });
+        document.getElementById('pickerManageCats')?.addEventListener('click', () => { closeSubModal(); onNew(); });
+        const inp = document.getElementById('pickerSearchInput');
+        inp.oninput = e => { query = e.target.value; renderPicker(); const n = document.getElementById('pickerSearchInput'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+        document.querySelectorAll('[data-pick-cat]').forEach(btn => {
+          btn.onclick = () => { onSelect(btn.dataset.pickCat); closeSubModal(); };
+        });
+      };
+      renderPicker();
+    }
+
+    /* Main Tab Renderers */
+    function renderTxRow(t) {
+      const cat = getCategory(t.categoryId);
+      const acc = getAccount(t.accountId);
+      const toAcc = getAccount(t.toAccountId);
+      const amt = Number(t.amount) || 0;
+      const isNegExp = t.type === 'expense' && amt < 0;
+      const isNegInc = t.type === 'income' && amt < 0;
+      const displaySign = t.type === 'transfer' ? '' : (t.type === 'expense' ? (isNegExp ? '+' : '-') : (isNegInc ? '-' : '+'));
+      const amtClass = t.type === 'transfer' ? 'text-blue' : (displaySign === '+' ? 'text-green' : 'text-red');
+      const icon = t.type === 'transfer' ? '🔁' : (cat?.icon || (t.type === 'income' ? '💵' : '💸'));
+      const metaParts = [
+        t.type === 'transfer' ? `${acc?.name || 'From'} → ${toAcc?.name || 'To'}` : (cat ? getCategoryPath(t.categoryId) : (t.type === 'income' ? 'Income' : 'Expense')),
+        t.type !== 'transfer' && acc ? acc.name : '',
+        t.label ? `#${t.label}` : ''
+      ].filter(Boolean);
+      return `
+        <div class="tx-row" data-edit-tx="${escapeHTML(t.id)}">
+          <div class="tx-icon">${escapeHTML(icon)}</div>
+          <div class="tx-info">
+            <div class="tx-payee">${escapeHTML(t.payee || (t.type === 'transfer' ? 'Transfer' : 'Untitled'))}</div>
+            <div class="tx-meta">${escapeHTML(metaParts.join(' · '))}</div>
+          </div>
+          <div class="tx-amt ${amtClass}">${displaySign}${money(Math.abs(amt))}</div>
+        </div>`;
+    }
+
+    function renderWidget(id) {
+      if (state.settings.showWidgets[id] === false) return '';
+      const handle = `<span class="drag-handle" data-drag-handle title="Drag to reorder">⋮⋮</span>`;
+      const monthTx = state.transactions.filter(t => t.date && t.date.startsWith(state.selectedYM));
+      const { income, expense, net } = getMonthTotals(state.selectedYM);
+
+      if (id === 'dailyBar') {
+        const latestDateIso = state.transactions.reduce((max, t) => (t.date && t.date > max ? t.date : max), '') || TODAY_ISO;
+        const [ey, em, ed] = latestDateIso.split('-').map(Number);
+        const endDate = new Date(ey, em - 1, ed);
+        const daily = Array.from({ length: 7 }, (_, i) => {
+          const dt = new Date(endDate);
+          dt.setDate(endDate.getDate() - (6 - i));
+          const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+          const dayLabel = dt.toLocaleDateString('en-US', { weekday: 'short' });
+          const txs = state.transactions.filter(t => t.date === iso);
+          const inc = txs.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const exp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const dNet = inc - exp;
+          return { dayLabel, iso, inc, exp, net: dNet, absNet: Math.abs(dNet) };
+        });
+        const maxD = Math.max(1, ...daily.map(d => d.absNet));
+        const avgExp = numDays => {
+          let total = 0;
+          for (let i = 0; i < numDays; i++) {
+            const dt = new Date(endDate);
+            dt.setDate(endDate.getDate() - i);
+            const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            total += state.transactions.filter(t => t.date === iso && t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          }
+          return total / numDays;
+        };
+        const avg7 = avgExp(7), avg30 = avgExp(30);
+        const cur = state.settings.currency || '₱';
+        return `
+          <section class="card" data-widget-id="dailyBar">
+            <div class="card-head">
+              <div class="card-head-left">${handle}<div class="card-title">Daily Summary</div></div>
+              <button class="link-btn" data-open-daily type="button">Details →</button>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:6px;height:130px;padding-top:20px;border-bottom:1px solid var(--border);padding-bottom:6px;">
+              ${daily.map(d => {
+                const barH = d.absNet > 0 ? Math.max(6, Math.round((d.absNet / maxD) * 90)) : 0;
+                const color = d.net >= 0 ? 'var(--green)' : 'var(--red)';
+                const lblAmt = d.absNet > 0 ? `${cur}${Math.round(d.absNet).toLocaleString('en-PH')}` : '';
+                return `
+                  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;">
+                    <span class="num" style="font-size:10px;font-weight:700;color:${d.absNet > 0 ? color : 'transparent'};white-space:nowrap;">${lblAmt || '0'}</span>
+                    <div style="width:100%;max-width:34px;height:${barH}px;background:${color};border-radius:6px 6px 2px 2px;"></div>
+                  </div>`;
+              }).join('')}
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px;">
+              ${daily.map(d => `<div style="flex:1;text-align:center;font-size:11px;color:var(--muted);font-weight:600;">${d.dayLabel}</div>`).join('')}
+            </div>
+            <div style="margin-top:12px;display:flex;justify-content:space-between;font-size:12px;line-height:1.6;">
+              <div class="text-muted"><div>7 days average</div><div>30 days average</div></div>
+              <div style="text-align:right;font-weight:700;">
+                <div style="color:var(--muted);font-size:11px;">Expense</div>
+                <div class="text-red num">-${money(avg7)}</div>
+                <div class="text-red num">-${money(avg30)}</div>
+              </div>
+            </div>
+          </section>`;
+      }
+
+      if (id === 'budgetPie') {
+        const expTx = monthTx.filter(t => t.type === 'expense');
+        const map = {};
+        expTx.forEach(t => {
+          const cat = getCategory(t.categoryId);
+          const key = cat?.parentId || t.categoryId || 'uncat';
+          map[key] = (map[key] || 0) + (Number(t.amount) || 0);
+        });
+        const items = Object.entries(map).sort((a, b) => b[1] - a[1]).map(([k, amount], i) => {
+          const c = getCategory(k);
+          return { name: c ? c.name : 'Others', color: c?.color || ['#fb7185','#38bdf8','#10b981','#f59e0b','#a855f7'][i % 5], amount };
+        });
+        const total = items.reduce((s, x) => s + x.amount, 0);
+        return `
+          <section class="card" data-widget-id="budgetPie">
+            <div class="card-head">
+              <div class="card-head-left">${handle}<div class="card-title">Budget Summary</div></div>
+              <button class="link-btn" data-open-budget-report type="button">Report →</button>
+            </div>
+            <div class="pie-wrap" data-open-budget-report style="cursor:pointer;">
+              <div class="pie-svg-box">${buildSolidPieSVG(items, total, 140)}</div>
+              <div class="pie-legend">
+                ${items.length ? items.slice(0, 6).map(it => `<div class="legend-row"><div class="legend-left"><span class="dot" style="background:${it.color};margin:0"></span><span class="legend-name">${escapeHTML(it.name)}</span></div><span class="num" style="font-weight:700;">${total ? Math.round((it.amount / total) * 100) : 0}%</span></div>`).join('') : `<div class="card-sub">No expenses this month</div>`}
+              </div>
+            </div>
+          </section>`;
+      }
+
+      if (id === 'netWorthChart') {
+        const series = [];
+        for (let i = 5; i >= 0; i--) {
+          const ym = shiftYM(state.selectedYM, -i);
+          const [y, m] = ym.split('-').map(Number);
+          const endIso = `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+          const d = new Date(y, m - 1, 1);
+          series.push({ label: d.toLocaleDateString('en-US', { month: 'short' }), ...computeNetWorth(endIso) });
+        }
+        const vals = series.flatMap(s => [s.netWorth, s.assets, s.liabilities]);
+        const minV = Math.min(0, ...vals), maxV = Math.max(100, ...vals);
+        const W = 320, H = 108, pad = 12, padB = 18;
+        const xPos = i => pad + (i * (W - pad * 2)) / (series.length - 1 || 1);
+        const yPos = v => H - padB - ((v - minV) / (maxV - minV || 1)) * (H - pad - padB);
+        const poly = key => series.map((s, i) => `${xPos(i)},${yPos(s[key])}`).join(' ');
+        return `
+          <section class="card" data-widget-id="netWorthChart">
+            <div class="card-head">
+              <div class="card-head-left">${handle}<div class="card-title">Net Worth Trend</div></div>
+              <button class="link-btn" data-open-nw type="button">Details →</button>
+            </div>
+            <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+              <polyline fill="none" stroke="var(--green)" stroke-width="2" points="${poly('assets')}" />
+              <polyline fill="none" stroke="var(--red)" stroke-width="2" points="${poly('liabilities')}" />
+              <polyline fill="none" stroke="var(--blue)" stroke-width="2.5" points="${poly('netWorth')}" />
+              ${series.map((s, i) => `<text x="${xPos(i)}" y="${H - 2}" fill="#71717a" font-size="9" text-anchor="middle">${s.label}</text>`).join('')}
+            </svg>
+            <div class="ne-legend">
+              <span><i class="dot" style="background:var(--blue);margin-right:4px"></i>Net Worth</span>
+              <span><i class="dot" style="background:var(--green);margin-right:4px"></i>Assets</span>
+              <span><i class="dot" style="background:var(--red);margin-right:4px"></i>Liabilities</span>
+            </div>
+          </section>`;
+      }
+
+      if (id === 'netEarnings') {
+        const last3 = [2, 1, 0].map(d => getMonthTotals(shiftYM(state.selectedYM, -d)));
+        return `
+          <section class="card" data-widget-id="netEarnings">
+            <div class="card-head">
+              <div class="card-head-left">${handle}<div class="card-title">Net Earnings</div></div>
+              <button class="link-btn" data-open-ne type="button">Details →</button>
+            </div>
+            <table class="ne-table">
+              <thead><tr><th>Month</th><th>Income</th><th>Expense</th><th>Net</th></tr></thead>
+              <tbody>
+                ${last3.map(r => `
+                  <tr>
+                    <td>${r.shortLabel}</td>
+                    <td class="text-green">${money(r.income)}</td>
+                    <td class="text-red">${r.expense > 0 ? '-' : ''}${money(r.expense)}</td>
+                    <td class="${r.net >= 0 ? 'text-green' : 'text-red'}">${money(r.net)}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </section>`;
+      }
+
+      if (id === 'budgetVsActual') {
+        const expParents = state.categories.filter(c => c.type === 'expense' && !c.parentId);
+        const rows = expParents.map(p => {
+          const kids = getChildren(p.id);
+          const bud = kids.reduce((s, k) => s + (Number(state.budgets[k.id]) || 0), 0);
+          const act = kids.reduce((s, k) => s + monthTx.filter(t => t.type === 'expense' && t.categoryId === k.id).reduce((ss, t) => ss + (Number(t.amount) || 0), 0), 0);
+          const pct = bud > 0 ? Math.min(100, Math.round((act / bud) * 100)) : 0;
+          const color = act > bud ? 'var(--red)' : (pct >= 80 ? '#f59e0b' : 'var(--green)');
+          return { name: `${p.icon} ${p.name}`, bud, act, pct, color };
+        }).filter(r => r.bud > 0 || r.act > 0);
+        return `
+          <section class="card" data-widget-id="budgetVsActual">
+            <div class="card-head">
+              <div class="card-head-left">${handle}<div class="card-title">Budget vs. Actual</div></div>
+              <button class="link-btn" data-goto="budgets" type="button">Budgets →</button>
+            </div>
+            ${rows.length ? `<div class="prog-list">${rows.map(r => `
+              <div>
+                <div class="prog-head"><span>${escapeHTML(r.name)}</span><span class="num">${money(r.act)} / ${money(r.bud)}</span></div>
+                <div class="prog-track"><div class="prog-fill" style="width:${r.pct}%;background:${r.color};"></div></div>
+              </div>`).join('')}</div>` : `<div class="empty">No budgets set yet</div>`}
+          </section>`;
+      }
+
+      if (id === 'recentTx') {
+        const recent = [...monthTx].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
+        return `
+          <section class="card" data-widget-id="recentTx">
+            <div class="card-head">
+              <div class="card-head-left">${handle}<div class="card-title">Recent Transactions</div></div>
+              <button class="link-btn" data-goto="transactions" type="button">View all →</button>
+            </div>
+            ${recent.length ? recent.map(renderTxRow).join('') : `<div class="empty">No transactions this month</div>`}
+          </section>`;
+      }
+      return '';
+    }
+
+    function renderDashboard() {
+      const { assets, liabilities, netWorth } = computeNetWorth();
+      const { income, expense, net } = getMonthTotals(state.selectedYM);
+      return `
+        ${state.settings.showNetWorth ? `
+          <section class="card nw-card">
+            <div class="nw-label">Total Net Worth</div>
+            <div class="nw-amount">${money(netWorth)}</div>
+            <div class="nw-divider"></div>
+            <div class="nw-grid">
+              <div><div class="card-sub"><span class="dot" style="background:var(--green)"></span>Assets</div><div class="stat-val text-green">${money(assets)}</div></div>
+              <div><div class="card-sub"><span class="dot" style="background:var(--red)"></span>Liabilities</div><div class="stat-val text-red">${money(liabilities)}</div></div>
+            </div>
+          </section>` : ''}
+        ${state.settings.showStats ? `
+          <div class="stat-row">
+            <div class="stat-box"><div class="stat-label">Income</div><div class="stat-val text-green">${money(income)}</div></div>
+            <div class="stat-box"><div class="stat-label">Expenses</div><div class="stat-val text-red">${money(expense)}</div></div>
+            <div class="stat-box"><div class="stat-label">Cashflow</div><div class="stat-val ${net >= 0 ? 'text-green' : 'text-red'}">${money(net)}</div></div>
+          </div>` : ''}
+        <div class="drag-list" id="dashboardDragList">
+          ${state.settings.dashboardOrder.map(renderWidget).join('')}
+        </div>`;
+    }
+
+    function renderTransactions() {
+      const q = (state.txSearch || '').trim().toLowerCase();
+      let list = state.transactions.filter(t => t.date && t.date.startsWith(state.selectedYM));
+      if (state.txFilter !== 'all') list = list.filter(t => t.type === state.txFilter);
+      if (q) list = list.filter(t => (t.payee || '').toLowerCase().includes(q) || (t.label || '').toLowerCase().includes(q) || getCategoryPath(t.categoryId).toLowerCase().includes(q));
+      list.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+
+      const grouped = {};
+      list.forEach(t => { (grouped[t.date] = grouped[t.date] || []).push(t); });
+
+      return `
+        <section class="card">
+          <div class="field" style="margin-bottom:10px;">
+            <input class="search-input" id="txSearchInput" placeholder="Search transactions..." value="${escapeHTML(state.txSearch || '')}" />
+          </div>
+          <div class="pill-row">
+            ${[['all','All'],['expense','Expenses'],['income','Income'],['transfer','Transfers']].map(([k, lbl]) => `<button type="button" class="pill ${state.txFilter === k ? 'active' : ''}" data-tx-filter="${k}">${lbl}</button>`).join('')}
+          </div>
+        </section>
+        <section class="card" style="padding-top:8px;">
+          ${Object.keys(grouped).length ? Object.entries(grouped).map(([date, rows]) => {
+            const dayNet = rows.reduce((s, t) => s + (t.type === 'income' ? Number(t.amount) : (t.type === 'expense' ? -Number(t.amount) : 0)), 0);
+            return `
+              <div class="tx-group-head">
+                <span>${formatDayHeader(date)}</span>
+                <span class="num ${dayNet >= 0 ? 'text-green' : 'text-red'}">${dayNet > 0 ? '+' : ''}${money(dayNet)}</span>
+              </div>
+              ${rows.map(renderTxRow).join('')}`;
+          }).join('') : `<div class="empty">No transactions found</div>`}
+        </section>`;
+    }
+
+    function renderBudgets() {
+      const monthTx = state.transactions.filter(t => t.date && t.date.startsWith(state.selectedYM));
+      const renderGroup = (type, label, colorClass) => {
+        const parents = state.categories.filter(c => c.type === type && !c.parentId);
+        const allKids = state.categories.filter(c => c.type === type && c.parentId);
+        const totalBud = allKids.reduce((s, c) => s + (Number(state.budgets[c.id]) || 0), 0);
+        const totalAct = monthTx.filter(t => t.type === type).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        return `
+          <section class="card">
+            <div class="section-banner">
+              <div>
+                <div class="section-kicker ${colorClass}">${label}</div>
+                <div class="section-summary num">${money(totalAct)} of ${money(totalBud)}</div>
+              </div>
+              <span class="badge">${totalBud ? Math.round((totalAct / totalBud) * 100) : 0}%</span>
+            </div>
+            ${parents.map(p => {
+              const kids = getChildren(p.id);
+              const pBud = kids.reduce((s, k) => s + (Number(state.budgets[k.id]) || 0), 0);
+              const pAct = kids.reduce((s, k) => s + monthTx.filter(t => t.type === type && t.categoryId === k.id).reduce((ss, t) => ss + (Number(t.amount) || 0), 0), 0);
+              const collapsed = !!state.settings.collapsedCategories?.[p.id];
+              return `
+                <div class="parent-card ${collapsed ? 'collapsed' : ''}">
+                  <div class="parent-header" data-toggle-parent="${escapeHTML(p.id)}">
+                    <div class="parent-top">
+                      <div class="parent-left"><span class="chev">▾</span><span class="parent-name">${escapeHTML(p.icon)} ${escapeHTML(p.name)}</span></div>
+                      <span class="num" style="font-size:13px;font-weight:700;">${money(pAct)} / ${money(pBud)}</span>
+                    </div>
+                  </div>
+                  <div class="sub-list">
+                    ${kids.map(k => {
+                      const bud = Number(state.budgets[k.id]) || 0;
+                      const act = monthTx.filter(t => t.type === type && t.categoryId === k.id).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+                      const pct = bud > 0 ? Math.min(100, Math.round((act / bud) * 100)) : 0;
+                      const barColor = type === 'expense' ? (act > bud ? 'var(--red)' : (pct >= 80 ? '#f59e0b' : 'var(--green)')) : 'var(--green)';
+                      return `
+                        <div class="sub-row" data-edit-budget="${escapeHTML(k.id)}">
+                          <div class="sub-top">
+                            <span style="font-size:13px;font-weight:600;">${escapeHTML(k.icon)} ${escapeHTML(k.name)}</span>
+                            <span class="pct-pill">${pct}%</span>
+                          </div>
+                          <div class="prog-track" style="margin-top:6px;"><div class="prog-fill" style="width:${pct}%;background:${barColor};"></div></div>
+                          <div class="sub-meta"><span>${money(act)}</span><span>Budget: ${money(bud)}</span></div>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                </div>`;
+            }).join('')}
+          </section>`;
+      };
+      return `${renderGroup('expense', 'Expenses', 'text-red')}${renderGroup('income', 'Income', 'text-green')}`;
+    }
+
+    function renderAccounts() {
+      const renderSection = (type, label, colorClass) => {
+        const list = state.accounts.filter(a => a.type === type);
+        const total = list.filter(a => !a.closed).reduce((s, a) => s + computeAccountBalance(a.id), 0);
+        return `
+          <section class="card">
+            <div class="card-head">
+              <div class="section-kicker ${colorClass}" style="margin:0;">${label}</div>
+              <div class="${colorClass} num" style="font-size:14px;font-weight:800;">${money(total)}</div>
+            </div>
+            ${list.length ? list.map(a => {
+              const bal = computeAccountBalance(a.id);
+              return `
+                <div class="set-row" style="cursor:pointer;" data-edit-acc="${escapeHTML(a.id)}">
+                  <div>
+                    <div style="font-size:14px;font-weight:700;">${escapeHTML(a.name)} ${a.closed ? '<span class="pinned-tag">Closed</span>' : ''}</div>
+                    <div class="card-sub">${escapeHTML(a.subtype || (type === 'liability' ? 'Liability' : 'Asset'))}</div>
+                  </div>
+                  <div class="${bal < 0 ? 'text-red' : colorClass} num" style="font-size:14px;font-weight:700;">${money(bal)}</div>
+                </div>`;
+            }).join('') : `<div class="empty">No ${label.toLowerCase()} yet</div>`}
+          </section>`;
+      };
+      return `
+        <div style="display:flex;justify-content:flex-end;">
+          <button class="btn btn-sm btn-primary" id="addAccountBtn" type="button">+ Account</button>
+        </div>
+        ${renderSection('asset', 'Assets', 'text-green')}
+        ${renderSection('liability', 'Liabilities', 'text-red')}
+        <section class="card">
+          <div class="card-title" style="margin-bottom:10px;">Data &amp; Backup</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" id="accExportBtn" type="button">Export JSON</button>
+            <button class="btn btn-sm" id="accImportBtn" type="button">Import JSON</button>
+            <button class="btn btn-sm btn-danger" id="accClearDemoBtn" type="button">Clear Data</button>
+          </div>
+        </section>`;
+    }
+
+    function render() {
+      document.getElementById('monthLabel').textContent = formatMonth(state.selectedYM);
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+      const main = document.getElementById('mainContent');
+      main.classList.remove('tab-enter');
+      void main.offsetWidth;
+      main.classList.add('tab-enter');
+
+      if (state.tab === 'dashboard') { main.innerHTML = renderDashboard(); bindDashboardEvents(); }
+      else if (state.tab === 'transactions') { main.innerHTML = renderTransactions(); bindTransactionsEvents(); }
+      else if (state.tab === 'budgets') { main.innerHTML = renderBudgets(); bindBudgetsEvents(); }
+      else if (state.tab === 'reminders') { main.innerHTML = renderReminders(); bindRemindersEvents(); }
+      else if (state.tab === 'accounts') { main.innerHTML = renderAccounts(); bindAccountsEvents(); }
     }
 
     function buildNetEarningsChartSVG(series, mode, txType, W = 340, H = 190) {
@@ -1576,30 +1487,29 @@
 
       const grid = ticks.map(t => {
         const y = yPos(t);
-        const lbl = t >= 1000 ? `${(t / 1000).toFixed(t % 1000 === 0 ? 0 : 1)}k` : String(Math.round(t));
-        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#232329" stroke-width="1"/>
-                <text x="${padL - 6}" y="${y + 3}" fill="#71717a" font-size="9" text-anchor="end">${lbl}</text>`;
+        const lbl = Math.abs(t) >= 1000 ? `${(t / 1000).toFixed(t % 1000 === 0 ? 0 : 1)}k` : Math.round(t);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#232329" stroke-width="1"/><text x="${padL - 6}" y="${y + 3}" fill="#71717a" font-size="9" text-anchor="end">${lbl}</text>`;
       }).join('');
 
+      const n = series.length || 1;
       let body = '';
-      const n = series.length;
       if (mode === 'bar') {
-        const groupW = plotW / Math.max(1, n);
-        const barW = Math.max(4, Math.min(26, txType === 'all' ? groupW * 0.34 : groupW * 0.52));
+        const slotW = plotW / n;
+        const barW = txType === 'all' ? Math.max(4, Math.min(12, slotW * 0.36)) : Math.max(6, Math.min(20, slotW * 0.55));
         body = series.map((s, i) => {
-          const cx = padL + i * groupW + groupW / 2;
+          const cx = padL + i * slotW + slotW / 2;
           let bars = '';
           if (txType === 'all') {
-            const eH = Math.max(s.expense > 0 ? 2 : 0, (s.expense / maxV) * plotH);
-            const iH = Math.max(s.income > 0 ? 2 : 0, (s.income / maxV) * plotH);
-            bars += `<rect x="${cx - barW - 1}" y="${padT + plotH - eH}" width="${barW}" height="${eH}" rx="2" fill="#fb7185" opacity="${s.projected ? 0.55 : 1}"/>`;
-            bars += `<rect x="${cx + 1}" y="${padT + plotH - iH}" width="${barW}" height="${iH}" rx="2" fill="#10b981" opacity="${s.projected ? 0.55 : 1}"/>`;
+            const eh = (s.expense / maxV) * plotH;
+            const ih = (s.income / maxV) * plotH;
+            bars += `<rect x="${cx - barW - 1}" y="${padT + plotH - eh}" width="${barW}" height="${Math.max(0, eh)}" rx="2" fill="#fb7185" opacity="${s.projected ? 0.55 : 1}" />`;
+            bars += `<rect x="${cx + 1}" y="${padT + plotH - ih}" width="${barW}" height="${Math.max(0, ih)}" rx="2" fill="#10b981" opacity="${s.projected ? 0.55 : 1}" />`;
           } else if (txType === 'expense') {
-            const eH = Math.max(s.expense > 0 ? 2 : 0, (s.expense / maxV) * plotH);
-            bars += `<rect x="${cx - barW / 2}" y="${padT + plotH - eH}" width="${barW}" height="${eH}" rx="2" fill="#fb7185" opacity="${s.projected ? 0.55 : 1}"/>`;
+            const eh = (s.expense / maxV) * plotH;
+            bars += `<rect x="${cx - barW / 2}" y="${padT + plotH - eh}" width="${barW}" height="${Math.max(0, eh)}" rx="2" fill="#fb7185" opacity="${s.projected ? 0.55 : 1}" />`;
           } else {
-            const iH = Math.max(s.income > 0 ? 2 : 0, (s.income / maxV) * plotH);
-            bars += `<rect x="${cx - barW / 2}" y="${padT + plotH - iH}" width="${barW}" height="${iH}" rx="2" fill="#10b981" opacity="${s.projected ? 0.55 : 1}"/>`;
+            const ih = (s.income / maxV) * plotH;
+            bars += `<rect x="${cx - barW / 2}" y="${padT + plotH - ih}" width="${barW}" height="${Math.max(0, ih)}" rx="2" fill="#10b981" opacity="${s.projected ? 0.55 : 1}" />`;
           }
           const showLbl = n <= 6 || i % 2 === 0 || i === n - 1;
           return bars + (showLbl ? `<text x="${cx}" y="${H - 6}" fill="${s.projected ? '#38bdf8' : '#71717a'}" font-size="9" text-anchor="middle">${s.shortLabel}${s.projected ? '*' : ''}</text>` : '');
@@ -1620,6 +1530,33 @@
         }).join('');
       }
       return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">${grid}${body}<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#3f3f46" stroke-width="1"/></svg>`;
+    }
+
+    function renderReminders() {
+      const sorted = [...state.reminders].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      return `
+        <section class="card">
+          <div class="card-head">
+            <div class="card-title">Reminders & Auto-Deduct</div>
+            <button class="btn btn-sm btn-primary" id="addReminderBtn" type="button">+ Reminder</button>
+          </div>
+          ${sorted.length ? sorted.map(r => {
+            const recSub = r.recurring ? `Every ${ordinal(r.dayOfMonth || Number(r.dueDate.slice(8, 10)))}${r.weekendAdjust ? ` (${r.weekendDir === 'prev' ? 'Prev' : 'Next'} weekday)` : ''} · Next ${formatDisplayDate(r.dueDate)}` : `Due ${formatDisplayDate(r.dueDate)}`;
+            return `
+            <div class="set-row" style="cursor:pointer;" data-edit-rem="${escapeHTML(r.id)}">
+              <div>
+                <div style="font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span>${escapeHTML(r.title)}</span>
+                  ${r.recurring ? `<span class="badge badge-blue">↻ Monthly</span>` : ''}
+                  ${r.autoLog ? `<span class="badge badge-blue">⚡ Auto</span>` : ''}
+                  ${r.paid ? `<span class="badge badge-green">Paid</span>` : ''}
+                </div>
+                <div class="card-sub">${recSub} · ${money(r.amount)}</div>
+              </div>
+              ${!r.paid ? `<button class="btn btn-sm" data-pay-rem="${escapeHTML(r.id)}" type="button">Mark Paid</button>` : ''}
+            </div>`;
+          }).join('') : `<div class="empty">No reminders yet</div>`}
+        </section>`;
     }
 
     function openNetEarningsView() {
@@ -1886,8 +1823,13 @@
           e.stopPropagation();
           const r = state.reminders.find(x => x.id === btn.dataset.payRem);
           if (!r || r.paid) return;
-          state.transactions.push({ id: uid('tx'), createdAt: Date.now(), type: 'expense', date: TODAY_ISO, amount: Number(r.amount) || 0, payee: r.title, categoryId: r.categoryId || '', accountId: r.accountId || '', toAccountId: '', label: 'Reminder', notes: '' });
-          r.paid = true; saveState(); render();
+          state.transactions.push({ id: uid('tx'), createdAt: Date.now(), type: 'expense', date: TODAY_ISO, amount: Number(r.amount) || 0, payee: r.title, categoryId: r.categoryId || '', accountId: r.accountId || '', toAccountId: '', label: r.recurring ? 'Recurring' : 'Reminder', notes: '' });
+          if (r.recurring) {
+            r.dueDate = getNextRecurringDueDate(r.dueDate, r.dayOfMonth || Number(r.dueDate.slice(8, 10)), r.weekendAdjust, r.weekendDir);
+          } else {
+            r.paid = true;
+          }
+          saveState(); render();
         };
       });
     }
@@ -2151,24 +2093,67 @@
 
     function openReminderModal(remId = null) {
       const existing = remId ? state.reminders.find(r => r.id === remId) : null;
+      let remTitle = existing ? existing.title : '';
+      let remAmt = existing ? existing.amount : '';
       let selectedCatId = existing?.categoryId || (state.categories.find(c => c.type === 'expense' && c.parentId)?.id || '');
+      let selectedAccId = existing?.accountId || (state.accounts.find(a => !a.closed)?.id || '');
       let selectedDate = existing ? existing.dueDate : TODAY_ISO;
+      let isRecurring = !!existing?.recurring;
+      let dayOfMonth = existing?.dayOfMonth || Number((existing?.dueDate || TODAY_ISO).slice(8, 10)) || 1;
+      let weekendAdjust = !!existing?.weekendAdjust;
+      let weekendDir = existing?.weekendDir || 'next';
+      let autoLog = !!existing?.autoLog;
+
+      const syncRemDraft = () => {
+        remTitle = document.getElementById('remTitle')?.value ?? remTitle;
+        remAmt = document.getElementById('remAmt')?.value ?? remAmt;
+        autoLog = document.getElementById('remAuto')?.checked ?? autoLog;
+      };
+
       const renderRem = () => {
         const cat = getCategory(selectedCatId);
+        const acc = getAccount(selectedAccId);
+        const previewDue = isRecurring ? computeRecurringDueDate(state.selectedYM, dayOfMonth, weekendAdjust, weekendDir) : selectedDate;
         document.getElementById('modalRoot').innerHTML = `
           <div class="overlay center" id="remOverlay">
-            <div class="modal" style="max-width:380px;">
+            <div class="modal" style="max-width:390px;">
               <div class="modal-head"><div class="modal-title">${existing ? 'Edit Reminder' : 'New Reminder'}</div><button class="icon-btn" id="closeRem" type="button">✕</button></div>
-              <div class="field"><label>Title</label><input class="input" id="remTitle" value="${existing ? escapeHTML(existing.title) : ''}" /></div>
+              <div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:12px;">
+                <button type="button" id="remModeOnce" class="${!isRecurring ? 'active-transfer' : ''}">One-time</button>
+                <button type="button" id="remModeRec" class="${isRecurring ? 'active-income' : ''}">Recurring</button>
+              </div>
+              <div class="field"><label>Title</label><input class="input" id="remTitle" value="${escapeHTML(remTitle)}" /></div>
               <div class="field-row">
-                <div class="field"><label>Amount (${escapeHTML(state.settings.currency)})</label><div class="input-with-btn"><input class="input num" type="number" step="0.01" id="remAmt" value="${existing ? existing.amount : ''}" /><button type="button" class="inline-ico-btn" id="openRemCalcBtn" title="Calculator">${CALC_SVG}</button></div></div>
+                <div class="field"><label>Amount (${escapeHTML(state.settings.currency)})</label><div class="input-with-btn"><input class="input num" type="number" step="0.01" id="remAmt" value="${remAmt}" /><button type="button" class="inline-ico-btn" id="openRemCalcBtn" title="Calculator">${CALC_SVG}</button></div></div>
+                ${!isRecurring ? `
                 <div class="field"><label>Due Date</label>
                   <button type="button" class="picker-btn" id="openRemDatePicker">
                     <span class="picker-btn-left"><span class="picker-btn-text num">${formatDisplayDate(selectedDate)}</span></span>
                     ${CAL_SVG}
                   </button>
-                </div>
+                </div>` : `
+                <div class="field"><label>Schedule</label>
+                  <button type="button" class="picker-btn" id="openRemDomPicker">
+                    <span class="picker-btn-left"><span class="picker-btn-text">Every ${ordinal(dayOfMonth)} of the month</span></span>
+                    <span class="text-muted" style="font-size:11px;">▾</span>
+                  </button>
+                </div>`}
               </div>
+              ${isRecurring ? `
+                <div class="set-row" style="margin-bottom:8px;">
+                  <span style="font-size:13px;font-weight:600;">If date falls on a weekend</span>
+                  <input type="checkbox" id="remWeekendAdj" ${weekendAdjust ? 'checked' : ''} />
+                </div>
+                ${weekendAdjust ? `
+                <div class="field">
+                  <label>Move to</label>
+                  <button type="button" class="picker-btn" id="openRemWeekendDirPicker">
+                    <span class="picker-btn-left"><span class="picker-btn-text">${weekendDir === 'prev' ? 'Previous weekday' : 'Next weekday'}</span></span>
+                    <span class="text-muted" style="font-size:11px;">▾</span>
+                  </button>
+                </div>` : ''}
+                <div class="card-sub" style="margin-bottom:12px;">Next due: <strong>${formatDisplayDate(previewDue)}</strong></div>
+              ` : ''}
               <div class="field-row">
                 <div class="field"><label>Category</label>
                   <button type="button" class="picker-btn" id="openRemCatPicker">
@@ -2176,25 +2161,71 @@
                     <span class="text-muted" style="font-size:11px;">▾</span>
                   </button>
                 </div>
-                <div class="field"><label>Account</label><select class="select" id="remAcc">${renderAccountOptions(existing?.accountId)}</select></div>
+                <div class="field"><label>Account</label>
+                  <button type="button" class="picker-btn" id="openRemAccPicker">
+                    <span class="picker-btn-left"><span class="picker-btn-text">${acc ? escapeHTML(acc.name) : 'Select'}</span></span>
+                    <span class="text-muted" style="font-size:11px;">▾</span>
+                  </button>
+                </div>
               </div>
-              <div class="set-row" style="margin-bottom:12px;"><span style="font-size:13px;font-weight:600;">Auto-log on due date</span><input type="checkbox" id="remAuto" ${existing?.autoLog ? 'checked' : ''} /></div>
+              <div class="set-row" style="margin-bottom:12px;"><span style="font-size:13px;font-weight:600;">Auto-log on due date</span><input type="checkbox" id="remAuto" ${autoLog ? 'checked' : ''} /></div>
               <button class="btn btn-primary btn-block" id="saveRemBtn" type="button">Save Reminder</button>
               ${existing ? `<button class="btn btn-danger btn-block" id="delRemBtn" style="margin-top:8px;" type="button">Delete Reminder</button>` : ''}
             </div>
           </div>`;
+
         document.getElementById('closeRem').onclick = closeModal;
         document.getElementById('remOverlay').onclick = e => { if (e.target.id === 'remOverlay') closeModal(); };
-        document.getElementById('openRemCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('remAmt').value, val => { document.getElementById('remAmt').value = val; });
-        document.getElementById('openRemDatePicker').onclick = () => openDatePicker(selectedDate, iso => { selectedDate = iso; renderRem(); });
-        document.getElementById('openRemCatPicker').onclick = () => openSubcategoryPicker({
-          type: 'expense',
-          selectedId: selectedCatId,
-          onSelect: id => { selectedCatId = id; renderRem(); }
+        document.getElementById('remModeOnce').onclick = () => { syncRemDraft(); isRecurring = false; renderRem(); };
+        document.getElementById('remModeRec').onclick = () => { syncRemDraft(); isRecurring = true; renderRem(); };
+        document.getElementById('openRemCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('remAmt').value, val => { remAmt = val; document.getElementById('remAmt').value = val; });
+        document.getElementById('openRemDatePicker')?.addEventListener('click', () => { syncRemDraft(); openDatePicker(selectedDate, iso => { selectedDate = iso; renderRem(); }); });
+        document.getElementById('openRemDomPicker')?.addEventListener('click', () => { syncRemDraft(); openDayOfMonthPicker(dayOfMonth, d => { dayOfMonth = d; renderRem(); }); });
+        document.getElementById('remWeekendAdj')?.addEventListener('change', e => { syncRemDraft(); weekendAdjust = e.target.checked; renderRem(); });
+        document.getElementById('openRemWeekendDirPicker')?.addEventListener('click', () => {
+          syncRemDraft();
+          openCustomOptionPicker(
+            'If date falls on a weekend',
+            [{ value: 'prev', label: 'Previous weekday' }, { value: 'next', label: 'Next weekday' }],
+            weekendDir,
+            val => { weekendDir = val; renderRem(); }
+          );
         });
+        document.getElementById('openRemCatPicker').onclick = () => {
+          syncRemDraft();
+          openSubcategoryPicker({
+            type: 'expense',
+            selectedId: selectedCatId,
+            onSelect: id => { selectedCatId = id; renderRem(); }
+          });
+        };
+        document.getElementById('openRemAccPicker').onclick = () => {
+          syncRemDraft();
+          const activeAccs = state.accounts.filter(a => !a.closed);
+          openCustomOptionPicker(
+            'Select Account',
+            activeAccs.map(a => ({ value: a.id, label: a.name })),
+            selectedAccId,
+            val => { selectedAccId = val; renderRem(); }
+          );
+        };
         document.getElementById('saveRemBtn').onclick = () => {
-          const title = document.getElementById('remTitle').value.trim(); if (!title) return;
-          const payload = { title, amount: parseFloat(document.getElementById('remAmt').value) || 0, dueDate: selectedDate || TODAY_ISO, categoryId: selectedCatId, accountId: document.getElementById('remAcc').value, autoLog: document.getElementById('remAuto').checked, paid: existing ? existing.paid : false };
+          syncRemDraft();
+          const title = remTitle.trim(); if (!title) return;
+          const dueDate = isRecurring ? computeRecurringDueDate(state.selectedYM, dayOfMonth, weekendAdjust, weekendDir) : (selectedDate || TODAY_ISO);
+          const payload = {
+            title,
+            amount: parseFloat(remAmt) || 0,
+            dueDate,
+            categoryId: selectedCatId,
+            accountId: selectedAccId,
+            autoLog,
+            recurring: isRecurring,
+            dayOfMonth: isRecurring ? dayOfMonth : null,
+            weekendAdjust: isRecurring ? weekendAdjust : false,
+            weekendDir: isRecurring ? weekendDir : 'next',
+            paid: existing ? existing.paid : false
+          };
           if (existing) Object.assign(existing, payload); else state.reminders.push({ id: uid('rem'), ...payload });
           saveState(); closeModal(); render();
         };
@@ -2208,6 +2239,19 @@
       let txType = existing ? existing.type : 'expense';
       let selectedCatId = existing?.categoryId || '';
       let selectedDate = existing ? existing.date : TODAY_ISO;
+      const initAmt = existing ? (Number(existing.amount) || 0) : 0;
+      // Display sign: Expense defaults to - (adds to expenses), flip to + to subtract/refund.
+      // Income defaults to + (adds to income), flip to - to subtract/deduct.
+      let txSign = existing
+        ? (txType === 'expense' ? (initAmt < 0 ? 1 : -1) : (txType === 'income' ? (initAmt < 0 ? -1 : 1) : 1))
+        : (txType === 'expense' ? -1 : 1);
+      let txAmtVal = existing ? Math.abs(initAmt) : '';
+      let txPayeeVal = existing ? existing.payee : '';
+      let txLabelVal = existing ? (existing.label || '') : '';
+      let txNotesVal = existing ? (existing.notes || '') : '';
+      let txAccVal = existing?.accountId || '';
+      let txToAccVal = existing?.toAccountId || '';
+
       const ensureValidSubcat = () => {
         if (txType === 'transfer') return;
         const cat = getCategory(selectedCatId);
@@ -2230,9 +2274,18 @@
                 <button type="button" data-tx-t="income" class="${txType === 'income' ? 'active-income' : ''}">Income</button>
                 <button type="button" data-tx-t="transfer" class="${txType === 'transfer' ? 'active-transfer' : ''}">Transfer</button>
               </div>
-              <div class="field"><label>Payee / Description</label><input class="input" id="txPayee" value="${existing ? escapeHTML(existing.payee) : ''}" /></div>
+              <div class="field"><label>Payee / Description</label><input class="input" id="txPayee" value="${escapeHTML(txPayeeVal)}" /></div>
               <div class="field-row">
-                <div class="field"><label>Amount (${escapeHTML(state.settings.currency)})</label><div class="input-with-btn"><input class="input num" type="number" step="0.01" id="txAmt" value="${existing ? existing.amount : ''}" /><button type="button" class="inline-ico-btn" id="openTxCalcBtn" title="Calculator">${CALC_SVG}</button></div></div>
+                <div class="field">
+                  <label>Amount (${escapeHTML(state.settings.currency)})</label>
+                  <div class="sign-input-row">
+                    ${txType !== 'transfer' ? `<button type="button" class="sign-toggle ${txSign < 0 ? 'neg' : 'pos'}" id="txSignBtn" title="Toggle positive/negative">${txSign < 0 ? '−' : '+'}</button>` : ''}
+                    <div class="input-with-btn" style="flex:1;">
+                      <input class="input num" type="number" min="0" step="0.01" id="txAmt" value="${txAmtVal}" />
+                      <button type="button" class="inline-ico-btn" id="openTxCalcBtn" title="Calculator">${CALC_SVG}</button>
+                    </div>
+                  </div>
+                </div>
                 <div class="field"><label>Date</label>
                   <button type="button" class="picker-btn" id="openTxDatePicker">
                     <span class="picker-btn-left"><span class="picker-btn-text num">${formatDisplayDate(selectedDate)}</span></span>
@@ -2247,30 +2300,62 @@
                   <span class="text-muted" style="font-size:12px;">▾</span>
                 </button>
               </div>
-              ${txType === 'transfer' ? `<div class="field-row"><div class="field"><label>From Account</label><select class="select" id="txAcc">${renderAccountOptions(existing?.accountId)}</select></div><div class="field"><label>To Account</label><select class="select" id="txToAcc">${renderAccountOptions(existing?.toAccountId)}</select></div></div>` : `<div class="field"><label>Account</label><select class="select" id="txAcc">${renderAccountOptions(existing?.accountId)}</select></div>`}
+              ${txType === 'transfer' ? `<div class="field-row"><div class="field"><label>From Account</label><select class="select" id="txAcc">${renderAccountOptions(txAccVal)}</select></div><div class="field"><label>To Account</label><select class="select" id="txToAcc">${renderAccountOptions(txToAccVal)}</select></div></div>` : `<div class="field"><label>Account</label><select class="select" id="txAcc">${renderAccountOptions(txAccVal)}</select></div>`}
               <div class="field-row">
-                <div class="field"><label>Label</label><input class="input" id="txLabel" value="${existing ? escapeHTML(existing.label || '') : ''}" /></div>
-                <div class="field"><label>Notes</label><input class="input" id="txNotes" value="${existing ? escapeHTML(existing.notes || '') : ''}" /></div>
+                <div class="field"><label>Label</label><input class="input" id="txLabel" value="${escapeHTML(txLabelVal)}" /></div>
+                <div class="field"><label>Notes</label><input class="input" id="txNotes" value="${escapeHTML(txNotesVal)}" /></div>
               </div>
               <button class="btn btn-primary btn-block" id="saveTxBtn" type="button">Save Transaction</button>
               ${existing ? `<button class="btn btn-danger btn-block" id="delTxBtn" style="margin-top:8px;" type="button">Delete Transaction</button>` : ''}
             </div>
           </div>`;
+
+        const syncTxDraft = () => {
+          txPayeeVal = document.getElementById('txPayee')?.value ?? txPayeeVal;
+          const rawA = document.getElementById('txAmt')?.value;
+          if (rawA !== undefined) txAmtVal = rawA;
+          txLabelVal = document.getElementById('txLabel')?.value ?? txLabelVal;
+          txNotesVal = document.getElementById('txNotes')?.value ?? txNotesVal;
+          txAccVal = document.getElementById('txAcc')?.value ?? txAccVal;
+          txToAccVal = document.getElementById('txToAcc')?.value ?? txToAccVal;
+        };
+
         document.getElementById('closeTx').onclick = closeModal;
         document.getElementById('txOverlay').onclick = e => { if (e.target.id === 'txOverlay') closeModal(); };
-        document.querySelectorAll('[data-tx-t]').forEach(b => b.onclick = () => { txType = b.dataset.txT; renderTxModal(); });
-        document.getElementById('openTxCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('txAmt').value, val => { document.getElementById('txAmt').value = val; });
-        document.getElementById('openTxDatePicker').onclick = () => openDatePicker(selectedDate, iso => { selectedDate = iso; renderTxModal(); });
-        document.getElementById('openTxCatPicker').onclick = () => openSubcategoryPicker({
-          type: txType === 'income' ? 'income' : 'expense',
-          selectedId: selectedCatId,
-          allowNone: txType === 'transfer' || existing?.label === 'Balance Adjustment',
-          onSelect: id => { selectedCatId = id; renderTxModal(); },
-          onNew: () => openSettingsDrawer()
+        document.querySelectorAll('[data-tx-t]').forEach(b => b.onclick = () => {
+          syncTxDraft();
+          txType = b.dataset.txT;
+          txSign = txType === 'expense' ? -1 : 1;
+          renderTxModal();
         });
+        document.getElementById('txSignBtn')?.addEventListener('click', () => {
+          syncTxDraft();
+          txSign *= -1;
+          renderTxModal();
+        });
+        document.getElementById('openTxCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('txAmt').value, val => {
+          txAmtVal = Math.abs(val);
+          document.getElementById('txAmt').value = txAmtVal;
+        });
+        document.getElementById('openTxDatePicker').onclick = () => { syncTxDraft(); openDatePicker(selectedDate, iso => { selectedDate = iso; renderTxModal(); }); };
+        document.getElementById('openTxCatPicker').onclick = () => {
+          syncTxDraft();
+          openSubcategoryPicker({
+            type: txType === 'income' ? 'income' : 'expense',
+            selectedId: selectedCatId,
+            allowNone: txType === 'transfer' || existing?.label === 'Balance Adjustment',
+            onSelect: id => { selectedCatId = id; renderTxModal(); },
+            onNew: () => openSettingsDrawer()
+          });
+        };
         document.getElementById('saveTxBtn').onclick = () => {
-          const amount = parseFloat(document.getElementById('txAmt').value) || 0; if (amount <= 0) return;
-          const payload = { type: txType, date: selectedDate || TODAY_ISO, amount, payee: document.getElementById('txPayee').value.trim(), categoryId: selectedCatId || '', accountId: document.getElementById('txAcc').value || '', toAccountId: txType === 'transfer' ? (document.getElementById('txToAcc')?.value || '') : '', label: document.getElementById('txLabel').value.trim(), notes: document.getElementById('txNotes').value.trim() };
+          syncTxDraft();
+          const absAmount = Math.abs(parseFloat(txAmtVal) || 0); if (absAmount <= 0) return;
+          // Store negative amount when expense is '+' (refund/reduces expenses) or income is '-' (reduces income)
+          const storedAmount = txType === 'expense'
+            ? (txSign > 0 ? -absAmount : absAmount)
+            : (txType === 'income' ? (txSign < 0 ? -absAmount : absAmount) : absAmount);
+          const payload = { type: txType, date: selectedDate || TODAY_ISO, amount: storedAmount, payee: txPayeeVal.trim(), categoryId: selectedCatId || '', accountId: txAccVal || '', toAccountId: txType === 'transfer' ? (txToAccVal || '') : '', label: txLabelVal.trim(), notes: txNotesVal.trim() };
           if (existing) Object.assign(existing, payload); else state.transactions.push({ id: uid('tx'), createdAt: Date.now(), ...payload });
           saveState(); closeModal(); render();
         };
