@@ -132,6 +132,7 @@
     .dragging {
       z-index: 50 !important; opacity: 0.96;
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); border-color: var(--blue) !important;
+      transition: none !important;
     }
     .select-none { user-select: none !important; -webkit-user-select: none !important; }
 
@@ -375,7 +376,12 @@
     }
     .sign-toggle.pos { background: var(--green); color: #052e16; }
     .sign-toggle.neg { background: var(--red); color: #4c0519; }
-    .calc-res { font-size: 14px; color: var(--green); font-weight: 600; }
+    .calc-screen {
+      background: #0c0c0f; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 12px; text-align: right;
+    }
+    .calc-expr { font-size: 18px; font-weight: 700; min-height: 24px; word-break: break-all; }
+    .calc-res { font-size: 14px; color: var(--green); font-weight: 600; margin-top: 2px; }
     .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .calc-key {
       padding: 14px 6px; border-radius: 12px; border: 1px solid var(--border);
@@ -401,6 +407,23 @@
     .set-menu-btn:hover { background: var(--surface-3); }
     .set-row-left { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
     .pinned-tag { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+
+    /* Minimalist Dark Checkboxes */
+    input[type="checkbox"] {
+      appearance: none; -webkit-appearance: none;
+      width: 20px; height: 20px; border-radius: 6px;
+      border: 1.5px solid #3f3f46; background: #0c0c0f;
+      cursor: pointer; flex-shrink: 0; position: relative;
+      display: inline-grid; place-content: center;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    input[type="checkbox"]:hover { border-color: var(--muted); }
+    input[type="checkbox"]:checked { background: var(--green); border-color: var(--green); }
+    input[type="checkbox"]:checked::after {
+      content: ""; width: 5px; height: 9px;
+      border: solid #052e16; border-width: 0 2.2px 2.2px 0;
+      transform: rotate(45deg) translate(-0.5px, -0.5px);
+    }
 
     .text-green { color: var(--green); }
     .text-red { color: var(--red); }
@@ -592,6 +615,34 @@
       };
     }
 
+    function buildDefaultCategories() {
+      return [
+        { id: 'cat_car', name: 'Car', icon: '🚗', color: '#fb7185', type: 'expense', parentId: null },
+        { id: 'cat_trans', name: 'Fuel', icon: '⛽', color: '#38bdf8', type: 'expense', parentId: 'cat_car' },
+        { id: 'cat_maint', name: 'Maintenance', icon: '🛠️', color: '#f59e0b', type: 'expense', parentId: 'cat_car' },
+
+        { id: 'cat_ent', name: 'Entertainment', icon: '🎬', color: '#a855f7', type: 'expense', parentId: null },
+        { id: 'cat_movies', name: 'Movies', icon: '🍿', color: '#f43f5e', type: 'expense', parentId: 'cat_ent' },
+        { id: 'cat_shop', name: 'Shopping', icon: '🛍️', color: '#a855f7', type: 'expense', parentId: 'cat_ent' },
+
+        { id: 'cat_fnd', name: 'Food & Dining', icon: '🍜', color: '#fb7185', type: 'expense', parentId: null },
+        { id: 'cat_food', name: 'Dining Out', icon: '🍽️', color: '#fb7185', type: 'expense', parentId: 'cat_fnd' },
+        { id: 'cat_drinks', name: 'Drinks', icon: '🧋', color: '#f59e0b', type: 'expense', parentId: 'cat_fnd' },
+        { id: 'cat_snacks', name: 'Snacks', icon: '🍪', color: '#f97316', type: 'expense', parentId: 'cat_fnd' },
+
+        { id: 'cat_house', name: 'Household', icon: '🏠', color: '#10b981', type: 'expense', parentId: null },
+        { id: 'cat_groc', name: 'Groceries', icon: '🛒', color: '#10b981', type: 'expense', parentId: 'cat_house' },
+        { id: 'cat_bills', name: 'Bills & Utilities', icon: '⚡', color: '#f59e0b', type: 'expense', parentId: 'cat_house' },
+
+        { id: 'cat_emp', name: 'Employer', icon: '💼', color: '#10b981', type: 'income', parentId: null },
+        { id: 'cat_sal', name: 'Salary', icon: '🏦', color: '#10b981', type: 'income', parentId: 'cat_emp' },
+        { id: 'cat_bonus', name: 'Bonus', icon: '🎉', color: '#34d399', type: 'income', parentId: 'cat_emp' },
+
+        { id: 'cat_inc_other', name: 'Others', icon: '✨', color: '#38bdf8', type: 'income', parentId: null },
+        { id: 'cat_other', name: 'Other Income', icon: '💻', color: '#38bdf8', type: 'income', parentId: 'cat_inc_other' }
+      ];
+    }
+
     function buildDefaultState() {
       return {
         tab: 'dashboard',
@@ -608,27 +659,7 @@
           { id: 'acc_cc', name: 'Credit Card', type: 'liability', subtype: 'Credit Card', initialBalance: 0, closed: false },
           { id: 'acc_loan', name: 'Personal Loan', type: 'liability', subtype: 'Personal Loan', initialBalance: 0, closed: false }
         ],
-        categories: [
-          { id: 'cat_car', name: 'Car', icon: '🚗', color: '#fb7185', type: 'expense', parentId: null },
-          { id: 'cat_trans', name: 'Fuel', icon: '⛽', color: '#38bdf8', type: 'expense', parentId: 'cat_car' },
-          { id: 'cat_maint', name: 'Maintenance', icon: '🛠️', color: '#f59e0b', type: 'expense', parentId: 'cat_car' },
-
-          { id: 'cat_ent', name: 'Entertainment', icon: '🎬', color: '#a855f7', type: 'expense', parentId: null },
-          { id: 'cat_food', name: 'Food & Dining', icon: '🍜', color: '#fb7185', type: 'expense', parentId: 'cat_ent' },
-          { id: 'cat_movies', name: 'Movies', icon: '🍿', color: '#f43f5e', type: 'expense', parentId: 'cat_ent' },
-          { id: 'cat_shop', name: 'Shopping', icon: '🛍️', color: '#a855f7', type: 'expense', parentId: 'cat_ent' },
-
-          { id: 'cat_house', name: 'Household', icon: '🏠', color: '#10b981', type: 'expense', parentId: null },
-          { id: 'cat_groc', name: 'Groceries', icon: '🛒', color: '#10b981', type: 'expense', parentId: 'cat_house' },
-          { id: 'cat_bills', name: 'Bills & Utilities', icon: '⚡', color: '#f59e0b', type: 'expense', parentId: 'cat_house' },
-
-          { id: 'cat_emp', name: 'Employer', icon: '💼', color: '#10b981', type: 'income', parentId: null },
-          { id: 'cat_sal', name: 'Salary', icon: '🏦', color: '#10b981', type: 'income', parentId: 'cat_emp' },
-          { id: 'cat_bonus', name: 'Bonus', icon: '🎉', color: '#34d399', type: 'income', parentId: 'cat_emp' },
-
-          { id: 'cat_inc_other', name: 'Others', icon: '✨', color: '#38bdf8', type: 'income', parentId: null },
-          { id: 'cat_other', name: 'Other Income', icon: '💻', color: '#38bdf8', type: 'income', parentId: 'cat_inc_other' }
-        ],
+        categories: buildDefaultCategories(),
         budgets: {},
         transactions: [],
         reminders: []
@@ -651,31 +682,13 @@
           { id: 'acc_cc', name: 'Credit Card', type: 'liability', subtype: 'Credit Card', initialBalance: 14500, closed: false },
           { id: 'acc_loan', name: 'Personal Loan', type: 'liability', subtype: 'Personal Loan', initialBalance: 35000, closed: false }
         ],
-        categories: [
-          { id: 'cat_car', name: 'Car', icon: '🚗', color: '#fb7185', type: 'expense', parentId: null },
-          { id: 'cat_trans', name: 'Fuel', icon: '⛽', color: '#38bdf8', type: 'expense', parentId: 'cat_car' },
-          { id: 'cat_maint', name: 'Maintenance', icon: '🛠️', color: '#f59e0b', type: 'expense', parentId: 'cat_car' },
-
-          { id: 'cat_ent', name: 'Entertainment', icon: '🎬', color: '#a855f7', type: 'expense', parentId: null },
-          { id: 'cat_food', name: 'Food & Dining', icon: '🍜', color: '#fb7185', type: 'expense', parentId: 'cat_ent' },
-          { id: 'cat_movies', name: 'Movies', icon: '🍿', color: '#f43f5e', type: 'expense', parentId: 'cat_ent' },
-          { id: 'cat_shop', name: 'Shopping', icon: '🛍️', color: '#a855f7', type: 'expense', parentId: 'cat_ent' },
-
-          { id: 'cat_house', name: 'Household', icon: '🏠', color: '#10b981', type: 'expense', parentId: null },
-          { id: 'cat_groc', name: 'Groceries', icon: '🛒', color: '#10b981', type: 'expense', parentId: 'cat_house' },
-          { id: 'cat_bills', name: 'Bills & Utilities', icon: '⚡', color: '#f59e0b', type: 'expense', parentId: 'cat_house' },
-
-          { id: 'cat_emp', name: 'Employer', icon: '💼', color: '#10b981', type: 'income', parentId: null },
-          { id: 'cat_sal', name: 'Salary', icon: '🏦', color: '#10b981', type: 'income', parentId: 'cat_emp' },
-          { id: 'cat_bonus', name: 'Bonus', icon: '🎉', color: '#34d399', type: 'income', parentId: 'cat_emp' },
-
-          { id: 'cat_inc_other', name: 'Others', icon: '✨', color: '#38bdf8', type: 'income', parentId: null },
-          { id: 'cat_other', name: 'Other Income', icon: '💻', color: '#38bdf8', type: 'income', parentId: 'cat_inc_other' }
-        ],
+        categories: buildDefaultCategories(),
         budgets: {
           cat_trans: 4000,
           cat_maint: 2000,
-          cat_food: 6000,
+          cat_food: 3500,
+          cat_drinks: 1500,
+          cat_snacks: 1000,
           cat_movies: 1500,
           cat_shop: 4000,
           cat_groc: 7000,
@@ -686,7 +699,7 @@
         },
         transactions: [
           ...Array.from({ length: 12 }, (_, mIdx) => {
-            const delta = mIdx - 11; // -11 through 0 (current month)
+            const delta = mIdx - 11;
             const ym = shiftYM(CURRENT_YM, delta);
             const [yr, mo] = ym.split('-').map(Number);
             const maxDay = delta === 0 ? TODAY.getDate() : new Date(yr, mo, 0).getDate();
@@ -711,8 +724,8 @@
             dt.setDate(TODAY.getDate() - (6 - idx));
             const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
             const dailyPresets = [
-              { payee: 'Starbucks Coffee', amount: 215, categoryId: 'cat_food', accountId: 'acc_gcash', label: 'Coffee' },
-              { payee: '7-Eleven Snacks', amount: 145, categoryId: 'cat_food', accountId: 'acc_cash', label: 'Snacks' },
+              { payee: 'Starbucks Coffee', amount: 215, categoryId: 'cat_drinks', accountId: 'acc_gcash', label: 'Coffee' },
+              { payee: '7-Eleven Snacks', amount: 145, categoryId: 'cat_snacks', accountId: 'acc_cash', label: 'Snacks' },
               { payee: 'Shell Gas', amount: 650, categoryId: 'cat_trans', accountId: 'acc_gcash', label: 'Fuel' },
               { payee: 'SM Supermarket', amount: 890, categoryId: 'cat_groc', accountId: 'acc_cc', label: 'Groceries' },
               { payee: 'SM Cinema & Popcorn', amount: 520, categoryId: 'cat_movies', accountId: 'acc_gcash', label: 'Movie' },
@@ -861,7 +874,7 @@
 
     function openCustomOptionPicker(title, options, selectedValue, onSelect) {
       document.getElementById('subModalRoot').innerHTML = `
-        <div class="overlay center" id="optPickerOverlay" style="z-index:130;">
+        <div class="overlay center" id="optPickerOverlay" style="z-index:140;">
           <div class="modal" style="max-width:320px;">
             <div class="modal-head">
               <div class="modal-title">${escapeHTML(title)}</div>
@@ -882,6 +895,7 @@
         btn.onclick = () => { onSelect(btn.dataset.pickOpt); closeSubModal(); };
       });
     }
+
     function processAutoLogReminders() {
       let changed = false;
       for (const r of state.reminders) {
@@ -916,7 +930,9 @@
     }
 
     function getChildren(parentId) {
-      return state.categories.filter(c => c.parentId === parentId);
+      return state.categories
+        .filter(c => c.parentId === parentId)
+        .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     }
 
     function getAccount(id) {
@@ -934,7 +950,9 @@
     }
 
     function renderAccountOptions(selectedId = '') {
-      const active = state.accounts.filter(a => !a.closed || a.id === selectedId);
+      const active = state.accounts
+        .filter(a => !a.closed || a.id === selectedId)
+        .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       if (!active.length) return `<option value="">No accounts</option>`;
       return active.map(a => `<option value="${escapeHTML(a.id)}" ${a.id === selectedId ? 'selected' : ''}>${escapeHTML(a.name)}${a.closed ? ' (Closed)' : ''}</option>`).join('');
     }
@@ -987,44 +1005,54 @@
 
     function attachPointerSort(container, itemSelector, onSort) {
       if (!container) return;
-      let draggingEl = null, startY = 0, origTop = 0, items = [];
+      let draggingEl = null, startY = 0, origTop = 0, itemHeight = 0, items = [];
       container.addEventListener('pointerdown', e => {
         const handle = e.target.closest('[data-drag-handle]');
         if (!handle) return;
         const item = handle.closest(itemSelector);
         if (!item || item.parentElement !== container) return;
         e.preventDefault();
+        e.stopPropagation();
         draggingEl = item;
         startY = e.clientY;
         const rect = draggingEl.getBoundingClientRect();
         origTop = rect.top;
+        itemHeight = rect.height;
         draggingEl.classList.add('dragging');
         draggingEl.style.position = 'relative';
         draggingEl.style.zIndex = '50';
+        draggingEl.style.transition = 'none';
+        document.body.classList.add('select-none');
         items = [...container.querySelectorAll(`:scope > ${itemSelector}`)];
-        handle.setPointerCapture?.(e.pointerId);
+        try { handle.setPointerCapture(e.pointerId); } catch {}
 
         const onMove = ev => {
           if (!draggingEl) return;
           const dy = ev.clientY - startY;
-          draggingEl.style.transform = `translateY(${dy}px)`;
-          const curMid = origTop + dy + rect.height / 2;
-          for (const other of items) {
+          draggingEl.style.transform = `translate3d(0, ${dy}px, 0)`;
+          const curMid = origTop + dy + itemHeight / 2;
+          const dragIdx = items.indexOf(draggingEl);
+          for (let i = 0; i < items.length; i++) {
+            const other = items[i];
             if (other === draggingEl) continue;
             const oRect = other.getBoundingClientRect();
             const oMid = oRect.top + oRect.height / 2;
-            if (dy < 0 && curMid < oMid && other.compareDocumentPosition(draggingEl) & Node.DOCUMENT_POSITION_FOLLOWING) {
+            if (dragIdx > i && curMid < oMid) {
               container.insertBefore(draggingEl, other);
-              startY = ev.clientY;
-              origTop = draggingEl.getBoundingClientRect().top;
               draggingEl.style.transform = '';
+              const newNaturalTop = draggingEl.getBoundingClientRect().top;
+              startY += newNaturalTop - origTop;
+              origTop = newNaturalTop;
+              draggingEl.style.transform = `translate3d(0, ${ev.clientY - startY}px, 0)`;
               items = [...container.querySelectorAll(`:scope > ${itemSelector}`)];
               break;
-            } else if (dy > 0 && curMid > oMid && draggingEl.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) {
+            } else if (dragIdx < i && curMid > oMid) {
               container.insertBefore(other, draggingEl);
-              startY = ev.clientY;
-              origTop = draggingEl.getBoundingClientRect().top;
               draggingEl.style.transform = '';
+              const newNaturalTop = draggingEl.getBoundingClientRect().top;
+              startY += newNaturalTop - origTop;
+              origTop = newNaturalTop;
+              draggingEl.style.transform = `translate3d(0, ${ev.clientY - startY}px, 0)`;
               items = [...container.querySelectorAll(`:scope > ${itemSelector}`)];
               break;
             }
@@ -1037,7 +1065,11 @@
           draggingEl.style.position = '';
           draggingEl.style.zIndex = '';
           draggingEl.style.transform = '';
-          const newOrder = [...container.querySelectorAll(`:scope > ${itemSelector}`)].map(el => el.dataset.widgetId || el.dataset.setWidgetId || el.dataset.accTypeId || el.dataset.accItemId);
+          draggingEl.style.transition = '';
+          document.body.classList.remove('select-none');
+          const newOrder = [...container.querySelectorAll(`:scope > ${itemSelector}`)].map(
+            el => el.dataset.widgetId || el.dataset.setWidgetId || el.dataset.accTypeId || el.dataset.accItemId || el.dataset.catTypeId
+          );
           draggingEl = null;
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
@@ -1477,7 +1509,17 @@
 
     function renderAccounts() {
       const renderSection = (type, label, colorClass) => {
-        const list = state.accounts.filter(a => a.type === type);
+        const subtypes = state.settings.accountSubtypes?.[type] || DEFAULT_SUBTYPES[type];
+        const list = state.accounts
+          .filter(a => a.type === type)
+          .sort((a, b) => {
+            const sa = subtypes.indexOf(a.subtype);
+            const sb = subtypes.indexOf(b.subtype);
+            const ia = sa === -1 ? 999 : sa;
+            const ib = sb === -1 ? 999 : sb;
+            if (ia !== ib) return ia - ib;
+            return (a.name || '').localeCompare(b.name || '');
+          });
         const total = list.filter(a => !a.closed).reduce((s, a) => s + computeAccountBalance(a.id), 0);
         return `
           <section class="card">
@@ -1940,7 +1982,7 @@
       const renderCalc = () => {
         const res = evaluateMath(expr);
         document.getElementById('subModalRoot').innerHTML = `
-          <div class="overlay center" id="calcOverlay" style="z-index:120;">
+          <div class="overlay center" id="calcOverlay" style="z-index:150;">
             <div class="modal" style="max-width:340px;">
               <div class="modal-head"><div class="modal-title">Calculator</div><button class="icon-btn" id="closeCalc" type="button">✕</button></div>
               <div class="calc-screen"><div class="calc-expr">${expr || '0'}</div><div class="calc-res">= ${res}</div></div>
@@ -1996,7 +2038,13 @@
               </div>
               <div class="field"><label>Name</label><input class="input" id="accName" value="${escapeHTML(accNameVal)}" /></div>
               <div class="field"><label>Category</label><div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:0;"><button type="button" id="accCatAsset" class="${accType === 'asset' ? 'active-income' : ''}">Assets</button><button type="button" id="accCatLiab" class="${accType === 'liability' ? 'active-expense' : ''}">Liabilities</button></div></div>
-              <div class="field"><label>Account Type</label><select class="select" id="accSub">${subtypes.map(s => `<option value="${escapeHTML(s)}" ${s === accSubVal ? 'selected' : ''}>${escapeHTML(s)}</option>`).join('')}</select></div>
+              <div class="field">
+                <label>Account Type</label>
+                <button type="button" class="picker-btn" id="openAccSubPicker">
+                  <span class="picker-btn-left"><span class="picker-btn-text">${escapeHTML(accSubVal)}</span></span>
+                  <span class="text-muted" style="font-size:12px;">▾</span>
+                </button>
+              </div>
               <div class="field">
                 <label>Starting Balance (${escapeHTML(state.settings.currency)})</label>
                 <div class="sign-input-row">
@@ -2021,12 +2069,12 @@
               </div>` : ''}
               <button class="btn btn-primary btn-block" id="saveAccBtn" type="button">Save Account</button>
               ${existing ? `<button class="btn btn-block" id="toggleCloseAccBtn" style="margin-top:8px;" type="button">${existing.closed ? 'Reopen Account' : '✓ Close Account'}</button>` : ''}
+              ${existing ? `<button class="btn btn-danger btn-block" id="delAccBtn" style="margin-top:8px;" type="button">Delete Account</button>` : ''}
             </div>
           </div>`;
 
         const syncDraft = () => {
           accNameVal = document.getElementById('accName')?.value ?? accNameVal;
-          accSubVal = document.getElementById('accSub')?.value ?? accSubVal;
           const b = parseFloat(document.getElementById('accBal')?.value);
           if (Number.isFinite(b)) startAbs = Math.abs(b);
           const l = parseFloat(document.getElementById('accLatestBal')?.value);
@@ -2037,6 +2085,15 @@
         document.getElementById('accOverlay').onclick = e => { if (e.target.id === 'accOverlay') closeSelf(); };
         document.getElementById('accCatAsset').onclick = () => { syncDraft(); accType = 'asset'; renderModal(); };
         document.getElementById('accCatLiab').onclick = () => { syncDraft(); accType = 'liability'; renderModal(); };
+        document.getElementById('openAccSubPicker').onclick = () => {
+          syncDraft();
+          openCustomOptionPicker(
+            'Select Account Type',
+            subtypes.map(s => ({ value: s, label: s })),
+            accSubVal,
+            val => { accSubVal = val; renderModal(); }
+          );
+        };
         document.getElementById('accStartSignBtn').onclick = () => { syncDraft(); startSign *= -1; renderModal(); };
         document.getElementById('accLatestSignBtn')?.addEventListener('click', () => { syncDraft(); latestSign *= -1; renderModal(); });
         document.getElementById('openAccCalcBtn').onclick = () => openCalculatorPicker(document.getElementById('accBal').value, val => { startAbs = Math.abs(val); document.getElementById('accBal').value = startAbs; });
@@ -2079,8 +2136,46 @@
           if (onDone) onDone();
         };
         document.getElementById('toggleCloseAccBtn')?.addEventListener('click', () => { existing.closed = !existing.closed; saveState(); closeSelf(); render(); if (onDone) onDone(); });
+        document.getElementById('delAccBtn')?.addEventListener('click', () => {
+          confirmDeleteAccount(existing.id, () => {
+            closeSelf();
+            render();
+            if (onDone) onDone();
+          });
+        });
       };
       renderModal();
+    }
+
+    function confirmDeleteAccount(accId, onDone = null) {
+      const acc = getAccount(accId);
+      if (!acc) return;
+      document.getElementById('subModalRoot').innerHTML = `
+        <div class="overlay center" id="delAccOverlay" style="z-index:150;">
+          <div class="modal" style="max-width:340px;">
+            <div class="modal-title" style="margin-bottom:8px;">Delete Account?</div>
+            <div class="card-sub" style="margin-bottom:14px;">Delete <strong>${escapeHTML(acc.name)}</strong>? Existing transactions referencing this account will remain, but will no longer be linked to it.</div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-block" id="delAccCancel" type="button">Cancel</button>
+              <button class="btn btn-danger btn-block" id="delAccOk" type="button">Delete</button>
+            </div>
+          </div>
+        </div>`;
+      document.getElementById('delAccCancel').onclick = closeSubModal;
+      document.getElementById('delAccOverlay').onclick = e => { if (e.target.id === 'delAccOverlay') closeSubModal(); };
+      document.getElementById('delAccOk').onclick = () => {
+        state.accounts = state.accounts.filter(a => a.id !== accId);
+        state.transactions.forEach(t => {
+          if (t.accountId === accId) t.accountId = '';
+          if (t.toAccountId === accId) t.toAccountId = '';
+        });
+        state.reminders.forEach(r => {
+          if (r.accountId === accId) r.accountId = '';
+        });
+        saveState();
+        closeSubModal();
+        if (onDone) onDone();
+      };
     }
 
     function openEditAccountTypeModal(accType, subtypeName, onDone = null) {
@@ -2092,7 +2187,9 @@
         const list = state.settings.accountSubtypes?.[accType] || DEFAULT_SUBTYPES[accType];
         const idx = list.indexOf(currentName);
         if (idx === -1) { closeSelf(); return; }
-        const accsInType = state.accounts.filter(a => a.type === accType && (a.subtype || (accType === 'liability' ? 'Other Liability' : 'Other Asset')) === currentName);
+        const accsInType = state.accounts
+          .filter(a => a.type === accType && (a.subtype || (accType === 'liability' ? 'Other Liability' : 'Other Asset')) === currentName)
+          .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         targetRoot.innerHTML = `
           <div class="overlay center" id="editAccTypeOverlay" style="z-index:${onDone ? 130 : 100};">
             <div class="modal" style="max-width:390px;">
@@ -2279,7 +2376,7 @@
         };
         document.getElementById('openRemAccPicker').onclick = () => {
           syncRemDraft();
-          const activeAccs = state.accounts.filter(a => !a.closed);
+          const activeAccs = state.accounts.filter(a => !a.closed).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
           openCustomOptionPicker(
             'Select Account',
             activeAccs.map(a => ({ value: a.id, label: a.name })),
@@ -2318,8 +2415,6 @@
       let selectedCatId = existing?.categoryId || '';
       let selectedDate = existing ? existing.date : TODAY_ISO;
       const initAmt = existing ? (Number(existing.amount) || 0) : 0;
-      // Display sign: Expense defaults to - (adds to expenses), flip to + to subtract/refund.
-      // Income defaults to + (adds to income), flip to - to subtract/deduct.
       let txSign = existing
         ? (txType === 'expense' ? (initAmt < 0 ? 1 : -1) : (txType === 'income' ? (initAmt < 0 ? -1 : 1) : 1))
         : (txType === 'expense' ? -1 : 1);
@@ -2429,7 +2524,6 @@
         document.getElementById('saveTxBtn').onclick = () => {
           syncTxDraft();
           const absAmount = Math.abs(parseFloat(txAmtVal) || 0); if (absAmount <= 0) return;
-          // Store negative amount when expense is '+' (refund/reduces expenses) or income is '-' (reduces income)
           const storedAmount = txType === 'expense'
             ? (txSign > 0 ? -absAmount : absAmount)
             : (txType === 'income' ? (txSign < 0 ? -absAmount : absAmount) : absAmount);
@@ -2446,6 +2540,7 @@
       let timer = null, held = false, moved = false, startX = 0, startY = 0;
       const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } el.classList.remove('holding'); };
       el.addEventListener('pointerdown', e => {
+        if (e.target.closest('[data-drag-handle]')) return;
         if (e.button !== 0 && e.pointerType === 'mouse') return;
         held = false; moved = false; startX = e.clientX; startY = e.clientY;
         cancel(); el.classList.add('holding');
@@ -2660,7 +2755,7 @@
         history.pushState({ coinledgerSettings: true }, '');
         settingsHistoryActive = true;
       }
-      let settingsView = 'menu'; // 'menu' | 'dashboard' | 'categories' | 'accounts' | 'currency'
+      let settingsView = 'menu';
 
       const closeSettings = (fromPopState = false) => {
         if (settingsHistoryActive && !fromPopState) {
@@ -2680,22 +2775,27 @@
               <span class="section-kicker ${colorClass}" style="margin:0;">${label}</span>
               <button class="btn btn-sm" data-set-add-parent="${type}" type="button">+ Category Type</button>
             </div>
-            ${parents.map(p => {
-              const kids = getChildren(p.id);
-              return `
-                <div class="set-row" style="flex-direction:column;align-items:stretch;gap:6px;cursor:pointer;" data-set-edit-parent="${escapeHTML(p.id)}">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                    <span style="font-size:13px;font-weight:700;">${escapeHTML(p.icon)} ${escapeHTML(p.name)}</span>
-                    <div style="display:flex;gap:6px;">
-                      <button class="btn btn-sm" data-set-add-sub="${escapeHTML(p.id)}" data-set-sub-type="${type}" type="button">+ Category</button>
-                      <button class="btn btn-sm btn-danger" data-set-del-cat="${escapeHTML(p.id)}" type="button">✕</button>
+            <div id="setCatTypeList_${type}">
+              ${parents.map(p => {
+                const kids = getChildren(p.id);
+                return `
+                  <div class="set-row" style="flex-direction:column;align-items:stretch;gap:6px;cursor:pointer;" data-cat-type-id="${escapeHTML(p.id)}" data-set-edit-parent="${escapeHTML(p.id)}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                      <div class="set-row-left">
+                        <span class="drag-handle" data-drag-handle title="Drag to reorder category type">⋮⋮</span>
+                        <span style="font-size:13px;font-weight:700;">${escapeHTML(p.icon)} ${escapeHTML(p.name)}</span>
+                      </div>
+                      <div style="display:flex;gap:6px;">
+                        <button class="btn btn-sm" data-set-add-sub="${escapeHTML(p.id)}" data-set-sub-type="${type}" type="button">+ Category</button>
+                        <button class="btn btn-sm btn-danger" data-set-del-cat="${escapeHTML(p.id)}" type="button">✕</button>
+                      </div>
                     </div>
-                  </div>
-                  ${kids.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;padding-left:8px;border-left:2px solid var(--border);">
-                    ${kids.map(k => `<span class="badge" style="gap:6px;cursor:pointer;" data-set-edit-cat="${escapeHTML(k.id)}">${escapeHTML(k.icon)} ${escapeHTML(k.name)} <button type="button" data-set-del-cat="${escapeHTML(k.id)}" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:11px;line-height:1;">✕</button></span>`).join('')}
-                  </div>` : ''}
-                </div>`;
-            }).join('')}
+                    ${kids.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;padding-left:8px;border-left:2px solid var(--border);">
+                      ${kids.map(k => `<span class="badge" style="gap:6px;cursor:pointer;" data-set-edit-cat="${escapeHTML(k.id)}">${escapeHTML(k.icon)} ${escapeHTML(k.name)} <button type="button" data-set-del-cat="${escapeHTML(k.id)}" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:11px;line-height:1;">✕</button></span>`).join('')}
+                    </div>` : ''}
+                  </div>`;
+              }).join('')}
+            </div>
           </div>`;
       };
 
@@ -2748,9 +2848,11 @@
                     <div style="font-size:12px;font-weight:700;margin-bottom:6px;" class="${typeColor}">${typeLabel}</div>
                     <div id="setAccTypeList_${accType}">
                       ${list.map((st, idx) => {
-                        const accsInType = state.accounts.filter(a => a.type === accType && (a.subtype || (accType === 'liability' ? 'Other Liability' : 'Other Asset')) === st);
+                        const accsInType = state.accounts
+                          .filter(a => a.type === accType && (a.subtype || (accType === 'liability' ? 'Other Liability' : 'Other Asset')) === st)
+                          .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
                         return `
-                          <div class="set-row" data-acc-type-id="${escapeHTML(st)}" style="flex-direction:column;align-items:stretch;gap:8px;">
+                          <div class="set-row" data-acc-type-id="${escapeHTML(st)}" style="flex-direction:column;align-items:stretch;gap:8px;cursor:pointer;">
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                               <div class="set-row-left">
                                 <span class="drag-handle" data-drag-handle title="Drag to reorder account type">⋮⋮</span>
@@ -2759,11 +2861,10 @@
                               <button type="button" class="btn btn-sm btn-danger" data-del-sub="${accType}" data-sub-idx="${idx}" title="Remove account type" style="padding:4px 8px;font-size:11px;">✕</button>
                             </div>
                             ${accsInType.length ? `
-                              <div id="setAccList_${accType}_${idx}" style="padding-left:10px;border-left:2px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+                              <div style="padding-left:10px;border-left:2px solid var(--border);display:flex;flex-direction:column;gap:6px;">
                                 ${accsInType.map(a => `
                                   <div class="set-row" data-acc-item-id="${escapeHTML(a.id)}" style="margin-bottom:0;background:var(--surface);">
                                     <div class="set-row-left">
-                                      <span class="drag-handle" data-drag-handle title="Drag to reorder account">⋮⋮</span>
                                       <span style="font-size:12px;">${escapeHTML(a.name)}${a.closed ? ' <span class="pinned-tag">Closed</span>' : ''}</span>
                                     </div>
                                     <button type="button" class="btn btn-sm" data-set-edit-acc="${escapeHTML(a.id)}" style="padding:4px 8px;font-size:11px;">Edit</button>
@@ -2821,10 +2922,21 @@
             el,
             () => openEditCategoryModal(el.dataset.setEditParent, renderDrawer),
             e => {
-              if (e.target.closest('button') || e.target.closest('[data-set-edit-cat]')) return;
+              if (e.target.closest('button') || e.target.closest('[data-drag-handle]') || e.target.closest('[data-set-edit-cat]')) return;
               openEditCategoryModal(el.dataset.setEditParent, renderDrawer);
             }
           );
+        });
+        ['expense', 'income'].forEach(catType => {
+          const catListEl = document.getElementById(`setCatTypeList_${catType}`);
+          if (!catListEl) return;
+          attachPointerSort(catListEl, '[data-cat-type-id]', newParentIds => {
+            const reorderedParents = newParentIds.map(id => state.categories.find(c => c.id === id)).filter(Boolean);
+            const idSet = new Set(newParentIds);
+            let cursor = 0;
+            state.categories = state.categories.map(c => idSet.has(c.id) ? reorderedParents[cursor++] : c);
+            saveState(); render();
+          });
         });
         document.querySelectorAll('[data-set-edit-cat]').forEach(el => {
           attachLongPress(
@@ -2880,19 +2992,6 @@
           attachPointerSort(listEl, '[data-acc-type-id]', () => {
             state.settings.accountSubtypes[accType] = [...listEl.querySelectorAll(':scope > [data-acc-type-id]')].map(el => el.dataset.accTypeId);
             saveState(); render();
-          });
-          const subtypes = state.settings.accountSubtypes?.[accType] || DEFAULT_SUBTYPES[accType];
-          subtypes.forEach((_, idx) => {
-            const accListEl = document.getElementById(`setAccList_${accType}_${idx}`);
-            if (!accListEl) return;
-            attachPointerSort(accListEl, '[data-acc-item-id]', () => {
-              const newIds = [...accListEl.querySelectorAll(':scope > [data-acc-item-id]')].map(el => el.dataset.accItemId);
-              const reordered = newIds.map(id => state.accounts.find(a => a.id === id)).filter(Boolean);
-              const idSet = new Set(newIds);
-              let cursor = 0;
-              state.accounts = state.accounts.map(a => idSet.has(a.id) ? reordered[cursor++] : a);
-              saveState(); render();
-            });
           });
         });
         attachPointerSort(document.getElementById('setWidgetList'), '[data-set-widget-id]', order => { state.settings.dashboardOrder = order; saveState(); render(); });
